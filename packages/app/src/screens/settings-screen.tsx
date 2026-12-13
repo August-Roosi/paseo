@@ -13,7 +13,7 @@ import {
   type PressableStateCallbackType,
   type ViewStyle,
 } from "react-native";
-import { useNavigation, useRouter } from "expo-router";
+import { useNavigation } from "expo-router";
 import { useFocusEffect, usePreventRemove } from "expo-router/react-navigation";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { StyleSheet, useUnistyles } from "react-native-unistyles";
@@ -159,7 +159,16 @@ import {
   useSettingsHostSelection,
   useSettingsSidebarScroll,
 } from "@/navigation/settings-presentation";
-import { returnFromSettings, type SettingsView } from "@/navigation/settings-navigation";
+import {
+  resolveSettingsParentRoute,
+  returnFromSettings,
+  type SettingsView,
+} from "@/navigation/settings-navigation";
+import {
+  parseSettingsHref,
+  useSettingsPaneNavigator,
+  useSettingsRouter,
+} from "@/navigation/settings-pane-navigation";
 import { isNative, isWeb } from "@/constants/platform";
 import { useOpenOnboarding } from "@/onboarding";
 import { builtinSidebarNavIcon } from "@/sidebar-nav";
@@ -1121,7 +1130,8 @@ interface SettingsSidebarProps {
   onSelectHostSection: (section: HostSectionSlug) => void;
   onSelectHost: (serverId: string) => void;
   onAddHost: () => void;
-  onBackToWorkspace: () => void;
+  /** Omitted inside a pane (pisuhand), where there is no workspace to go back to. */
+  onBackToWorkspace?: () => void;
   activeHostServerId: string | null;
   layout: "desktop" | "mobile";
 }
@@ -1259,12 +1269,14 @@ function SettingsSidebar({
         <View style={innerContainerStyle}>
           <TitlebarDragSurface style={sidebarStyles.sidebarDragArea}>
             <WindowChromeSafeArea placement="below" />
-            <SidebarHeaderRow
-              icon={ArrowLeft}
-              label={t("settings.backToWorkspace")}
-              onPress={onBackToWorkspace}
-              testID="settings-back-to-workspace"
-            />
+            {onBackToWorkspace ? (
+              <SidebarHeaderRow
+                icon={ArrowLeft}
+                label={t("settings.backToWorkspace")}
+                onPress={onBackToWorkspace}
+                testID="settings-back-to-workspace"
+              />
+            ) : null}
           </TitlebarDragSurface>
           <ScrollView
             style={sidebarStyles.scrollBody}
@@ -1425,7 +1437,9 @@ export interface SettingsScreenProps {
 }
 
 export default function SettingsScreen({ view }: SettingsScreenProps) {
-  const router = useRouter();
+  // pisuhand: inside a Settings pane, Settings routes open in the pane.
+  const router = useSettingsRouter();
+  const paneNavigator = useSettingsPaneNavigator();
   const { t } = useTranslation();
   const voiceAudioEngine = useVoiceAudioEngineOptional();
   const { settings, isLoading: settingsLoading, updateSettings } = useAppSettings();
@@ -1606,14 +1620,21 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
         router.replace(buildSettingsSectionRoute("hosts"));
         return;
       }
+      if (paneNavigator) {
+        const parent = view.kind === "root" ? null : resolveSettingsParentRoute(view);
+        paneNavigator.open((parent && parseSettingsHref(parent)) ?? { kind: "root" });
+        return;
+      }
       returnFromSettings(view);
     });
-  }, [guardNavigation, isCompactLayout, router, view]);
+  }, [guardNavigation, isCompactLayout, paneNavigator, router, view]);
 
   const handleBackToWorkspace = useCallback(() => {
     const canOpenSidebar = isCompactLayout && sortedHosts.length > 0;
+    // In a pane there is no workspace to return to: the pane is closed like any other.
+    if (paneNavigator) return;
     guardNavigation(() => returnFromSettings({ kind: "root" }, { canOpenSidebar }));
-  }, [guardNavigation, isCompactLayout, sortedHosts.length]);
+  }, [guardNavigation, isCompactLayout, paneNavigator, sortedHosts.length]);
 
   // A plugin's page draws its own header; the compact back header names the plugin.
   const pluginPage = useMemo((): { serverId: string; subject: PluginPageSubject } | null => {
@@ -1807,7 +1828,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
               onSelectHostSection={handleSelectHostSection}
               onSelectHost={handleSelectHost}
               onAddHost={handleAddHost}
-              onBackToWorkspace={handleBackToWorkspace}
+              onBackToWorkspace={paneNavigator ? undefined : handleBackToWorkspace}
               activeHostServerId={activeHostServerId}
               layout="desktop"
             />

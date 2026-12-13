@@ -53,6 +53,8 @@ export type WorkspaceTabTarget =
   // pisuhand: app-wide panes (not tied to the workspace they are opened in).
   | { kind: "workspaces" }
   | { kind: "schedules" }
+  | { kind: "settings" }
+  | { kind: "hosts" }
   | WorkspaceFileTabTarget
   | WorkspaceWorkingDiffTabTarget
   | PluginWorkspaceTabTarget

@@ -48,6 +48,8 @@ export function isRecoverableClosedTabTarget(target: WorkspaceTabTarget): boolea
     case "usage":
     case "workspaces":
     case "schedules":
+    case "settings":
+    case "hosts":
       return true;
   }
 }

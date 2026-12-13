@@ -48,7 +48,8 @@ import {
   useHosts,
 } from "@/runtime/host-runtime";
 import { ProviderList } from "@/provider-settings";
-import { openProviderSettings } from "@/navigation/settings-navigation";
+import { useSettingsRouter } from "@/navigation/settings-pane-navigation";
+import { buildProviderSettingsRoute } from "@/utils/host-routes";
 import { HostUsageSection } from "@/usage";
 import { MetadataGenerationPage } from "@/screens/settings/metadata-generation-page";
 import { useSessionStore } from "@/stores/session-store";
@@ -357,9 +358,10 @@ export function HostWorkspacesPage({ serverId }: { serverId: string }) {
 
 export function HostProvidersPage({ serverId }: { serverId: string }) {
   const host = useHostProfile(serverId);
+  const settingsRouter = useSettingsRouter();
   const openProvider = useCallback(
-    (providerId: string) => openProviderSettings(serverId, providerId),
-    [serverId],
+    (providerId: string) => settingsRouter.push(buildProviderSettingsRoute(serverId, providerId)),
+    [serverId, settingsRouter],
   );
 
   if (!host) {

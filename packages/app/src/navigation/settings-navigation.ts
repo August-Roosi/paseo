@@ -107,7 +107,7 @@ const DEFAULT_RETURN_FROM_SETTINGS_DEPS: ReturnFromSettingsDeps = {
   dismissTo: (route) => router.dismissTo(route),
 };
 
-function resolveSettingsParentRoute(view: Exclude<SettingsView, { kind: "root" }>): Href {
+export function resolveSettingsParentRoute(view: Exclude<SettingsView, { kind: "root" }>): Href {
   switch (view.kind) {
     case "clientHost":
       return buildSettingsSectionRoute("hosts");

@@ -14,6 +14,8 @@ describe("getBuiltInLaunchOrder", () => {
       "usage",
       "workspaces",
       "schedules",
+      "hosts",
+      "settings",
     ]);
   });
 
@@ -29,6 +31,8 @@ describe("getBuiltInLaunchOrder", () => {
       "usage",
       "workspaces",
       "schedules",
+      "hosts",
+      "settings",
     ]);
   });
 });

@@ -130,7 +130,9 @@ function getFallbackTabOptionDescription(
   if (
     tab.target.kind === "usage" ||
     tab.target.kind === "workspaces" ||
-    tab.target.kind === "schedules"
+    tab.target.kind === "schedules" ||
+    tab.target.kind === "settings" ||
+    tab.target.kind === "hosts"
   ) {
     return tab.target.kind;
   }

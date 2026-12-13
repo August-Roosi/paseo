@@ -64,6 +64,8 @@ function normalizeSimpleWorkspaceTabTarget(value: WorkspaceTabTarget): Workspace
     case "usage":
     case "workspaces":
     case "schedules":
+    case "settings":
+    case "hosts":
       return { kind: value.kind };
     case "setup": {
       const workspaceId = trimNonEmpty(value.workspaceId);
@@ -149,7 +151,14 @@ function pluginTabTargetsEqual(
   return recordsShallowEqual(left.params ?? {}, right.params ?? {});
 }
 
-type ParameterlessKind = "changes_tree" | "pull_request" | "usage" | "workspaces" | "schedules";
+type ParameterlessKind =
+  | "changes_tree"
+  | "pull_request"
+  | "usage"
+  | "workspaces"
+  | "schedules"
+  | "settings"
+  | "hosts";
 
 /** Kinds with one instance per workspace: two targets of the same kind are the same tab. */
 const PARAMETERLESS_KINDS: ReadonlySet<WorkspaceTabTarget["kind"]> = new Set<ParameterlessKind>([
@@ -158,6 +167,8 @@ const PARAMETERLESS_KINDS: ReadonlySet<WorkspaceTabTarget["kind"]> = new Set<Par
   "usage",
   "workspaces",
   "schedules",
+  "settings",
+  "hosts",
 ]);
 
 function isParameterlessTarget(

@@ -16,7 +16,12 @@ import { pullRequestPanelRegistration } from "@/panels/pull-request-panel";
 import { pluginPanelRegistration } from "@/plugins/workspace-panels/panel";
 import { newTabPanelRegistration } from "@/panels/new-tab-panel";
 import { usagePanelRegistration } from "@/panels/usage-panel";
-import { schedulesPanelRegistration, workspacesPanelRegistration } from "@/panels/app-panels";
+import {
+  hostsPanelRegistration,
+  schedulesPanelRegistration,
+  settingsPanelRegistration,
+  workspacesPanelRegistration,
+} from "@/panels/app-panels";
 
 let panelsRegistered = false;
 
@@ -41,5 +46,7 @@ export function ensurePanelsRegistered(): void {
   registerPanel(usagePanelRegistration);
   registerPanel(workspacesPanelRegistration);
   registerPanel(schedulesPanelRegistration);
+  registerPanel(settingsPanelRegistration);
+  registerPanel(hostsPanelRegistration);
   panelsRegistered = true;
 }

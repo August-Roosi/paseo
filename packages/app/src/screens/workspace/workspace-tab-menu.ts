@@ -132,6 +132,17 @@ function buildCloseAfterTestIDSuffix(surface: WorkspaceTabMenuSurface): string {
   return surface === "mobile" ? "close-below" : "close-right";
 }
 
+/** Kinds whose close button is named by kind alone (one tab per workspace). */
+const APP_TAB_CLOSE_KINDS: ReadonlySet<string> = new Set([
+  "files",
+  "pull_request",
+  "usage",
+  "workspaces",
+  "schedules",
+  "settings",
+  "hosts",
+]);
+
 function getCloseButtonTestId(tab: WorkspaceTabDescriptor): string {
   if (tab.target.kind === "agent") {
     return `workspace-agent-close-${tab.target.agentId}`;
@@ -160,13 +171,7 @@ function getCloseButtonTestId(tab: WorkspaceTabDescriptor): string {
   if (tab.target.kind === "files" && tab.target.instanceId) {
     return `workspace-files-close-${tab.target.instanceId}`;
   }
-  if (
-    tab.target.kind === "files" ||
-    tab.target.kind === "pull_request" ||
-    tab.target.kind === "usage" ||
-    tab.target.kind === "workspaces" ||
-    tab.target.kind === "schedules"
-  ) {
+  if (APP_TAB_CLOSE_KINDS.has(tab.target.kind)) {
     return `workspace-${tab.target.kind}-close`;
   }
   if (tab.target.kind === "plugin") {
@@ -175,7 +180,9 @@ function getCloseButtonTestId(tab: WorkspaceTabDescriptor): string {
   if (tab.target.kind === "new_tab") {
     return `workspace-new-tab-close-${tab.tabId}`;
   }
-  return `workspace-file-close-${encodeFilePathForPathSegment(tab.target.path)}`;
+  return tab.target.kind === "file"
+    ? `workspace-file-close-${encodeFilePathForPathSegment(tab.target.path)}`
+    : `workspace-${tab.target.kind}-close`;
 }
 
 export function buildWorkspaceTabMenuEntries(

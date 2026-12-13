@@ -30,16 +30,23 @@ interface TabTitleInput {
   target: WorkspaceTabTarget;
 }
 
-type AppPaneTarget = Extract<WorkspaceTabTarget, { kind: "usage" | "workspaces" | "schedules" }>;
+/** pisuhand: titles of the app-wide panes. */
+const APP_PANE_TITLE_KEYS = {
+  usage: builtinSidebarNavLabelKey("usage"),
+  schedules: builtinSidebarNavLabelKey("schedules"),
+  workspaces: "shell.commandCenter.workspaces",
+  settings: "sidebar.actions.settings",
+  hosts: "sidebar.actions.hosts",
+} as const;
+
+type AppPaneTarget = Extract<WorkspaceTabTarget, { kind: keyof typeof APP_PANE_TITLE_KEYS }>;
 
 function isAppPaneTarget(target: WorkspaceTabTarget): target is AppPaneTarget {
-  return target.kind === "usage" || target.kind === "workspaces" || target.kind === "schedules";
+  return Object.hasOwn(APP_PANE_TITLE_KEYS, target.kind);
 }
 
-/** pisuhand: titles of the app-wide panes. */
 function readAppPaneTitle({ kind }: AppPaneTarget): string {
-  if (kind === "workspaces") return i18n.t("shell.commandCenter.workspaces");
-  return i18n.t(builtinSidebarNavLabelKey(kind));
+  return i18n.t(APP_PANE_TITLE_KEYS[kind]);
 }
 
 /**
