@@ -62,6 +62,8 @@ function normalizeSimpleWorkspaceTabTarget(value: WorkspaceTabTarget): Workspace
     case "changes_tree":
     case "pull_request":
     case "usage":
+    case "workspaces":
+    case "schedules":
       return { kind: value.kind };
     case "setup": {
       const workspaceId = trimNonEmpty(value.workspaceId);
@@ -147,12 +149,22 @@ function pluginTabTargetsEqual(
   return recordsShallowEqual(left.params ?? {}, right.params ?? {});
 }
 
+type ParameterlessKind = "changes_tree" | "pull_request" | "usage" | "workspaces" | "schedules";
+
 /** Kinds with one instance per workspace: two targets of the same kind are the same tab. */
-const PARAMETERLESS_KINDS: ReadonlySet<WorkspaceTabTarget["kind"]> = new Set([
+const PARAMETERLESS_KINDS: ReadonlySet<WorkspaceTabTarget["kind"]> = new Set<ParameterlessKind>([
   "changes_tree",
   "pull_request",
   "usage",
+  "workspaces",
+  "schedules",
 ]);
+
+function isParameterlessTarget(
+  target: WorkspaceTabTarget,
+): target is Extract<WorkspaceTabTarget, { kind: ParameterlessKind }> {
+  return PARAMETERLESS_KINDS.has(target.kind);
+}
 
 function secondaryWorkspaceTabTargetsEqual(
   left: WorkspaceTabTarget,
@@ -247,12 +259,7 @@ export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): st
   if (target.kind === "files" && target.instanceId) {
     return `files_${target.instanceId}`;
   }
-  if (
-    target.kind === "changes_tree" ||
-    target.kind === "files" ||
-    target.kind === "pull_request" ||
-    target.kind === "usage"
-  ) {
+  if (target.kind === "files" || isParameterlessTarget(target)) {
     return target.kind;
   }
   if (target.kind === "plugin") {

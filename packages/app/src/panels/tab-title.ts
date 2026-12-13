@@ -30,11 +30,24 @@ interface TabTitleInput {
   target: WorkspaceTabTarget;
 }
 
+type AppPaneTarget = Extract<WorkspaceTabTarget, { kind: "usage" | "workspaces" | "schedules" }>;
+
+function isAppPaneTarget(target: WorkspaceTabTarget): target is AppPaneTarget {
+  return target.kind === "usage" || target.kind === "workspaces" || target.kind === "schedules";
+}
+
+/** pisuhand: titles of the app-wide panes. */
+function readAppPaneTitle({ kind }: AppPaneTarget): string {
+  if (kind === "workspaces") return i18n.t("shell.commandCenter.workspaces");
+  return i18n.t(builtinSidebarNavLabelKey(kind));
+}
+
 /**
  * What a tab is called, from what the client already holds. Reads only: a terminal or pull
  * request nobody has loaded yet keeps its generic name.
  */
 export function readTabTitle({ serverId, workspaceId, target }: TabTitleInput): string {
+  if (isAppPaneTarget(target)) return readAppPaneTitle(target);
   switch (target.kind) {
     case "new_tab":
       return i18n.t("workspace.tabs.actions.newTab");
@@ -73,8 +86,6 @@ export function readTabTitle({ serverId, workspaceId, target }: TabTitleInput): 
       return i18n.t("workspace.setup.descriptor.label");
     case "commit_diff":
       return commitDiffTabLabel(target.sha);
-    case "usage":
-      return i18n.t(builtinSidebarNavLabelKey("usage"));
   }
 }
 

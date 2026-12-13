@@ -50,6 +50,9 @@ export type WorkspaceTabTarget =
   | { kind: "pull_request" }
   // pisuhand: the Usage report as a pane.
   | { kind: "usage" }
+  // pisuhand: app-wide panes (not tied to the workspace they are opened in).
+  | { kind: "workspaces" }
+  | { kind: "schedules" }
   | WorkspaceFileTabTarget
   | WorkspaceWorkingDiffTabTarget
   | PluginWorkspaceTabTarget

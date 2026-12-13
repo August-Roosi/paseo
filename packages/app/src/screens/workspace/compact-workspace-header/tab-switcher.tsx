@@ -127,8 +127,12 @@ function getFallbackTabOptionDescription(
   if (tab.target.kind === "plugin") {
     return tab.target.panelId;
   }
-  if (tab.target.kind === "usage") {
-    return "Usage";
+  if (
+    tab.target.kind === "usage" ||
+    tab.target.kind === "workspaces" ||
+    tab.target.kind === "schedules"
+  ) {
+    return tab.target.kind;
   }
   return tab.target.path;
 }

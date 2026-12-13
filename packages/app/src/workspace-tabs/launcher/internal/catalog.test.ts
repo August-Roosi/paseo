@@ -12,6 +12,8 @@ describe("getBuiltInLaunchOrder", () => {
       "browser",
       "pullRequest",
       "usage",
+      "workspaces",
+      "schedules",
     ]);
   });
 
@@ -25,6 +27,8 @@ describe("getBuiltInLaunchOrder", () => {
       "browser",
       "pullRequest",
       "usage",
+      "workspaces",
+      "schedules",
     ]);
   });
 });

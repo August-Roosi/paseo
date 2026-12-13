@@ -519,7 +519,8 @@ function SidebarSelectionHostConnector({
   return <SidebarSelectionHost active={active} workspaceEntriesByKey={workspaceEntriesByKey} />;
 }
 
-function SidebarWorkspaceBody({
+// pisuhand: exported so the workspace list can also render as a pane.
+export function SidebarWorkspaceBody({
   active,
   closeSidebar,
   leading,

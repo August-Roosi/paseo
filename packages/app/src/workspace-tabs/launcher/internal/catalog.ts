@@ -7,6 +7,8 @@ export const PRIMARY_LAUNCH_ORDER = [
   "browser",
   "pullRequest",
   "usage",
+  "workspaces",
+  "schedules",
 ] as const;
 
 export const SUPPORTING_LAUNCH_ORDER = [
@@ -18,6 +20,8 @@ export const SUPPORTING_LAUNCH_ORDER = [
   "browser",
   "pullRequest",
   "usage",
+  "workspaces",
+  "schedules",
 ] as const;
 
 export type BuiltInLaunchItemId = (typeof PRIMARY_LAUNCH_ORDER)[number];

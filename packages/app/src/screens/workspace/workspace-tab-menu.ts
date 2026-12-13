@@ -163,7 +163,9 @@ function getCloseButtonTestId(tab: WorkspaceTabDescriptor): string {
   if (
     tab.target.kind === "files" ||
     tab.target.kind === "pull_request" ||
-    tab.target.kind === "usage"
+    tab.target.kind === "usage" ||
+    tab.target.kind === "workspaces" ||
+    tab.target.kind === "schedules"
   ) {
     return `workspace-${tab.target.kind}-close`;
   }

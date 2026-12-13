@@ -64,7 +64,8 @@ export function SchedulesScreen(): ReactElement {
   return <SchedulesScreenContent />;
 }
 
-function SchedulesScreenContent(): ReactElement {
+// pisuhand: exported so Schedules can also render as a pane.
+export function SchedulesScreenContent(): ReactElement {
   const { loadState, hostWarnings, isError, refetch } = useSchedules();
   const schedules = loadState.status === "loaded" ? loadState.data : EMPTY_SCHEDULES;
   const { agents } = useAggregatedAgents({ includeArchived: true });

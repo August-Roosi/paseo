@@ -94,6 +94,8 @@ const BUILT_IN_SELECTIONS = {
   browser: { kind: "browser" },
   pullRequest: { kind: "target", target: { kind: "pull_request" } },
   usage: { kind: "target", target: { kind: "usage" } },
+  workspaces: { kind: "target", target: { kind: "workspaces" } },
+  schedules: { kind: "target", target: { kind: "schedules" } },
 } satisfies Record<BuiltInLaunchItemId, NewTabSelection>;
 
 function getLaunchPresentation(kind: WorkspaceTabTarget["kind"]): PanelPresentation {
@@ -134,6 +136,8 @@ export function useWorkspaceTabLaunchCatalog(input: {
     const filesPresentation = getLaunchPresentation("files");
     const pullRequestPresentation = getLaunchPresentation("pull_request");
     const usagePresentation = getLaunchPresentation("usage");
+    const workspacesPresentation = getLaunchPresentation("workspaces");
+    const schedulesPresentation = getLaunchPresentation("schedules");
     const builtIns: Record<BuiltInLaunchItemId, WorkspaceTabLaunchItem & { hidden?: boolean }> = {
       agent: {
         id: "agent",
@@ -213,6 +217,22 @@ export function useWorkspaceTabLaunchCatalog(input: {
         disabled: false,
         panelKind: "usage",
         launch: launchSelection(BUILT_IN_SELECTIONS.usage),
+      },
+      workspaces: {
+        id: "workspaces",
+        label: workspacesPresentation.label(t),
+        Icon: workspacesPresentation.icon,
+        disabled: false,
+        panelKind: "workspaces",
+        launch: launchSelection(BUILT_IN_SELECTIONS.workspaces),
+      },
+      schedules: {
+        id: "schedules",
+        label: schedulesPresentation.label(t),
+        Icon: schedulesPresentation.icon,
+        disabled: false,
+        panelKind: "schedules",
+        launch: launchSelection(BUILT_IN_SELECTIONS.schedules),
       },
     };
     const tabItems = getBuiltInLaunchOrder(purpose).flatMap((id) => {
