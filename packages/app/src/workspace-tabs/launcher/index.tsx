@@ -81,6 +81,10 @@ export function NewTabLauncherProvider({
   return <NewTabLauncherContext.Provider value={value}>{children}</NewTabLauncherContext.Provider>;
 }
 
+function createFilesInstanceId(): string {
+  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+}
+
 const BUILT_IN_SELECTIONS = {
   agent: { kind: "agent" },
   terminal: { kind: "terminal" },
@@ -89,6 +93,7 @@ const BUILT_IN_SELECTIONS = {
   files: { kind: "target", target: { kind: "files" } },
   browser: { kind: "browser" },
   pullRequest: { kind: "target", target: { kind: "pull_request" } },
+  usage: { kind: "target", target: { kind: "usage" } },
 } satisfies Record<BuiltInLaunchItemId, NewTabSelection>;
 
 function getLaunchPresentation(kind: WorkspaceTabTarget["kind"]): PanelPresentation {
@@ -128,6 +133,7 @@ export function useWorkspaceTabLaunchCatalog(input: {
     const diffPresentation = getLaunchPresentation("working_diff");
     const filesPresentation = getLaunchPresentation("files");
     const pullRequestPresentation = getLaunchPresentation("pull_request");
+    const usagePresentation = getLaunchPresentation("usage");
     const builtIns: Record<BuiltInLaunchItemId, WorkspaceTabLaunchItem & { hidden?: boolean }> = {
       agent: {
         id: "agent",
@@ -174,7 +180,12 @@ export function useWorkspaceTabLaunchCatalog(input: {
         shortcutActionId: "paseo/workspace.tab.target.files",
         disabled: false,
         panelKind: "files",
-        launch: launchSelection(BUILT_IN_SELECTIONS.files),
+        // pisuhand: every launch opens its own Files pane.
+        launch: (destination) =>
+          launcher.launch(
+            { kind: "target", target: { kind: "files", instanceId: createFilesInstanceId() } },
+            destination,
+          ),
       },
       browser: {
         id: "browser",
@@ -194,6 +205,14 @@ export function useWorkspaceTabLaunchCatalog(input: {
         panelKind: "pull_request",
         hidden: !launcher.showPullRequest,
         launch: launchSelection(BUILT_IN_SELECTIONS.pullRequest),
+      },
+      usage: {
+        id: "usage",
+        label: usagePresentation.label(t),
+        Icon: usagePresentation.icon,
+        disabled: false,
+        panelKind: "usage",
+        launch: launchSelection(BUILT_IN_SELECTIONS.usage),
       },
     };
     const tabItems = getBuiltInLaunchOrder(purpose).flatMap((id) => {

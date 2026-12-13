@@ -2526,6 +2526,11 @@ export const ar: TranslationResources = {
       subtitle: "ملفات مساحة العمل",
       tooltip: "تصفح ملفات مساحة العمل",
       chooseFile: "اختر ملفًا",
+      pathPlaceholder: "Go to folder (/, ~, ../…)",
+      pathClear: "Clear path",
+      up: "Up one folder",
+      projectRoot: "Back to project folder",
+      notADirectory: "Cannot open {{path}}: {{error}}",
     },
     pullRequest: {
       label: "طلب السحب",

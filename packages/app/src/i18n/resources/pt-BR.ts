@@ -2551,6 +2551,11 @@ export const ptBR: TranslationResources = {
       subtitle: "Arquivos do espaço de trabalho",
       tooltip: "Explorar arquivos do espaço de trabalho",
       chooseFile: "Escolha um arquivo",
+      pathPlaceholder: "Go to folder (/, ~, ../…)",
+      pathClear: "Clear path",
+      up: "Up one folder",
+      projectRoot: "Back to project folder",
+      notADirectory: "Cannot open {{path}}: {{error}}",
     },
     pullRequest: {
       label: "Pull request",

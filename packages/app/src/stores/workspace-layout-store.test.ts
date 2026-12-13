@@ -3175,7 +3175,7 @@ describe("workspace-layout-store actions", () => {
     expect(collectAllTabs(layout.root).some((tab) => tab.tabId === newTabId)).toBe(false);
   });
 
-  it("does not move Explorer-only default tabs into main", () => {
+  it("moves an Explorer default tab into main when asked", () => {
     const workspaceKey = createWorkspaceKey();
     const store = workspaceLayoutStore.getState();
     const fileTabId = store.openTab({
@@ -3191,11 +3191,8 @@ describe("workspace-layout-store actions", () => {
 
     const layout = workspaceLayoutStore.getState().layoutByWorkspace[workspaceKey];
     expect(findPaneById(layout.root, explorerSidebarPaneId)?.hidden).toBeUndefined();
-    expect(findPaneById(layout.root, "main")?.tabIds).toEqual([fileTabId]);
-    expect(findPaneById(layout.root, explorerSidebarPaneId)?.tabIds).toEqual([
-      "files",
-      "changes_tree",
-    ]);
+    expect(findPaneById(layout.root, "main")?.tabIds).toEqual([fileTabId, changesTabId]);
+    expect(findPaneById(layout.root, explorerSidebarPaneId)?.tabIds).toEqual(["files"]);
   });
 
   it("closeTab cascades group unwrapping when an inner split collapses to a single pane", () => {

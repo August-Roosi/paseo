@@ -14,7 +14,9 @@ describe("panel manifest", () => {
     expect(panelSupportsHost("working_diff", "explorer")).toBe(true);
     expect(panelSupportsHost("new_tab", "explorer")).toBe(true);
     expect(panelSupportsHost("files", "explorer")).toBe(true);
-    expect(panelSupportsHost("files", "main")).toBe(false);
+    expect(panelSupportsHost("files", "main")).toBe(true);
+    expect(panelSupportsHost("changes_tree", "main")).toBe(true);
+    expect(panelSupportsHost("usage", "main")).toBe(true);
     expect(panelSupportsHost("setup", "explorer")).toBe(false);
   });
 
@@ -26,9 +28,10 @@ describe("panel manifest", () => {
     expect(panelSupportsHost("plugin", "sheet")).toBe(false);
   });
 
-  it("lets navigation tabs hide their close button without losing their close action", () => {
-    expect(getPanelManifest("files").showCloseButton).toBe(false);
-    expect(getPanelManifest("changes_tree").showCloseButton).toBe(false);
+  it("lets every pane be closed", () => {
+    expect(getPanelManifest("files").showCloseButton).toBe(true);
+    expect(getPanelManifest("changes_tree").showCloseButton).toBe(true);
+    expect(getPanelManifest("usage").showCloseButton).toBe(true);
     expect(getPanelManifest("agent").showCloseButton).toBe(true);
     expect(getPanelManifest("terminal").showCloseButton).toBe(true);
     expect(getPanelManifest("file").showCloseButton).toBe(true);
@@ -36,7 +39,9 @@ describe("panel manifest", () => {
   });
 
   it("hides a singleton launch only when it already exists in the destination pane", () => {
-    expect(panelCanLaunchInPane("files", ["files"])).toBe(false);
+    // Files panes are independent instances, so another can always open.
+    expect(panelCanLaunchInPane("files", ["files"])).toBe(true);
+    expect(panelCanLaunchInPane("usage", ["usage"])).toBe(false);
     expect(panelCanLaunchInPane("changes_tree", ["changes_tree"])).toBe(false);
     expect(panelCanLaunchInPane("files", ["changes_tree"])).toBe(true);
     expect(panelCanLaunchInPane("files", [])).toBe(true);

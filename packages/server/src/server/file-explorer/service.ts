@@ -56,6 +56,7 @@ export interface FileExplorerEntry {
 
 export interface FileExplorerDirectory {
   path: string;
+  absolutePath?: string;
   entries: FileExplorerEntry[];
 }
 
@@ -199,6 +200,8 @@ export async function listDirectoryEntries({
 
   return {
     path: normalizeRelativePath({ root, targetPath: directoryPath.requestedPath }),
+    // pisuhand: lets clients turn `~`, relative and `..` paths into a canonical location.
+    absolutePath: directoryPath.requestedPath,
     entries,
   };
 }

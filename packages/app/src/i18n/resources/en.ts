@@ -2542,6 +2542,11 @@ export const en = {
       subtitle: "Workspace files",
       tooltip: "Browse workspace files",
       chooseFile: "Choose a file",
+      pathPlaceholder: "Go to folder (/, ~, ../…)",
+      pathClear: "Clear path",
+      up: "Up one folder",
+      projectRoot: "Back to project folder",
+      notADirectory: "Cannot open {{path}}: {{error}}",
     },
     pullRequest: {
       label: "Pull request",

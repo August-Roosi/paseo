@@ -2482,6 +2482,11 @@ export const zhCN: TranslationResources = {
       subtitle: "工作区文件",
       tooltip: "浏览工作区文件",
       chooseFile: "选择文件",
+      pathPlaceholder: "Go to folder (/, ~, ../…)",
+      pathClear: "Clear path",
+      up: "Up one folder",
+      projectRoot: "Back to project folder",
+      notADirectory: "Cannot open {{path}}: {{error}}",
     },
     pullRequest: {
       label: "拉取请求",

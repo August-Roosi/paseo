@@ -3425,6 +3425,8 @@ const FileExplorerFileSchema = z.object({
 
 const FileExplorerDirectorySchema = z.object({
   path: z.string(),
+  // pisuhand: absolute path of the listed directory (`~` expanded). Older daemons omit it.
+  absolutePath: z.string().optional(),
   entries: z.array(FileExplorerEntrySchema),
 });
 

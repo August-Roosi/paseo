@@ -2540,6 +2540,11 @@ export const ko: TranslationResources = {
       subtitle: "워크스페이스 파일",
       tooltip: "워크스페이스 파일 탐색",
       chooseFile: "파일 선택",
+      pathPlaceholder: "Go to folder (/, ~, ../…)",
+      pathClear: "Clear path",
+      up: "Up one folder",
+      projectRoot: "Back to project folder",
+      notADirectory: "Cannot open {{path}}: {{error}}",
     },
     pullRequest: {
       label: "풀 리퀘스트",

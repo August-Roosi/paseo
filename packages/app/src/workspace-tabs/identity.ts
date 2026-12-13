@@ -55,9 +55,13 @@ function normalizeSimpleWorkspaceTabTarget(value: WorkspaceTabTarget): Workspace
       const browserId = trimNonEmpty(value.browserId);
       return browserId ? { kind: "browser", browserId } : null;
     }
+    case "files": {
+      const instanceId = trimNonEmpty(value.instanceId);
+      return instanceId ? { kind: "files", instanceId } : { kind: "files" };
+    }
     case "changes_tree":
-    case "files":
     case "pull_request":
+    case "usage":
       return { kind: value.kind };
     case "setup": {
       const workspaceId = trimNonEmpty(value.workspaceId);
@@ -143,6 +147,13 @@ function pluginTabTargetsEqual(
   return recordsShallowEqual(left.params ?? {}, right.params ?? {});
 }
 
+/** Kinds with one instance per workspace: two targets of the same kind are the same tab. */
+const PARAMETERLESS_KINDS: ReadonlySet<WorkspaceTabTarget["kind"]> = new Set([
+  "changes_tree",
+  "pull_request",
+  "usage",
+]);
+
 function secondaryWorkspaceTabTargetsEqual(
   left: WorkspaceTabTarget,
   right: WorkspaceTabTarget,
@@ -157,12 +168,9 @@ function secondaryWorkspaceTabTargetsEqual(
     return left.focusPath === right.focusPath && left.focusRequestId === right.focusRequestId;
   }
   if (left.kind === "files" && right.kind === "files") {
-    return true;
+    return (left.instanceId ?? null) === (right.instanceId ?? null);
   }
-  if (left.kind === "changes_tree" && right.kind === "changes_tree") {
-    return true;
-  }
-  if (left.kind === "pull_request" && right.kind === "pull_request") {
+  if (left.kind === right.kind && PARAMETERLESS_KINDS.has(left.kind)) {
     return true;
   }
   if (left.kind === "setup" && right.kind === "setup") {
@@ -236,7 +244,15 @@ export function buildDeterministicWorkspaceTabId(target: WorkspaceTabTarget): st
   if (target.kind === "working_diff") {
     return "working_diff";
   }
-  if (target.kind === "changes_tree" || target.kind === "files" || target.kind === "pull_request") {
+  if (target.kind === "files" && target.instanceId) {
+    return `files_${target.instanceId}`;
+  }
+  if (
+    target.kind === "changes_tree" ||
+    target.kind === "files" ||
+    target.kind === "pull_request" ||
+    target.kind === "usage"
+  ) {
     return target.kind;
   }
   if (target.kind === "plugin") {

@@ -179,7 +179,7 @@ const manifests = {
   },
   browser: {
     kind: "browser",
-    supportedHosts: ["main"],
+    supportedHosts: ["main", "explorer"],
     showCloseButton: true,
     singleton: false,
     oneTabPerInstance: true,
@@ -194,8 +194,9 @@ const manifests = {
   },
   changes_tree: {
     kind: "changes_tree",
-    supportedHosts: ["explorer"],
-    showCloseButton: false,
+    // pisuhand: placeable and closable like any other pane.
+    supportedHosts: ["main", "explorer"],
+    showCloseButton: true,
     singleton: true,
     oneTabPerInstance: true,
     compactSheet: null,
@@ -209,12 +210,13 @@ const manifests = {
   },
   files: {
     kind: "files",
-    supportedHosts: ["explorer"],
-    showCloseButton: false,
-    singleton: true,
+    // pisuhand: Files is an ordinary pane — any host, closable, as many as you like.
+    supportedHosts: ["main", "explorer"],
+    showCloseButton: true,
+    singleton: false,
     oneTabPerInstance: true,
     compactSheet: null,
-    resourceKey: () => "files",
+    resourceKey: (target) => target.instanceId ?? "files",
     public: publicPanel<"files", { reveal?: string }>({
       publicId: "paseo/files",
       params: filesParams,
@@ -235,6 +237,21 @@ const manifests = {
       publicId: "paseo/pull-request",
       params: noParams,
       toRequest: () => ({ target: { kind: "pull_request" } }),
+      toParams: () => ({}),
+    }),
+  },
+  usage: {
+    kind: "usage",
+    supportedHosts: ["main", "explorer"],
+    showCloseButton: true,
+    singleton: true,
+    oneTabPerInstance: true,
+    compactSheet: null,
+    resourceKey: () => "usage",
+    public: publicPanel<"usage", Record<string, never>>({
+      publicId: "paseo/usage",
+      params: noParams,
+      toRequest: () => ({ target: { kind: "usage" } }),
       toParams: () => ({}),
     }),
   },
@@ -293,6 +310,7 @@ const manifests = {
   },
   setup: {
     kind: "setup",
+    // Setup is a one-off screen; offered to a hidden Explorer it would vanish there.
     supportedHosts: ["main"],
     showCloseButton: true,
     singleton: false,

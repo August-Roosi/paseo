@@ -127,6 +127,9 @@ function getFallbackTabOptionDescription(
   if (tab.target.kind === "plugin") {
     return tab.target.panelId;
   }
+  if (tab.target.kind === "usage") {
+    return "Usage";
+  }
   return tab.target.path;
 }
 

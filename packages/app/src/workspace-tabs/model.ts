@@ -45,8 +45,11 @@ export type WorkspaceTabTarget =
   | { kind: "terminal"; terminalId: string }
   | { kind: "browser"; browserId: string }
   | { kind: "changes_tree" }
-  | { kind: "files" }
+  // pisuhand: `instanceId` names an extra Files pane; none is the Explorer's own Files view.
+  | { kind: "files"; instanceId?: string }
   | { kind: "pull_request" }
+  // pisuhand: the Usage report as a pane.
+  | { kind: "usage" }
   | WorkspaceFileTabTarget
   | WorkspaceWorkingDiffTabTarget
   | PluginWorkspaceTabTarget
