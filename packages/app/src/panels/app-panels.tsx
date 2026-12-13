@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { View } from "react-native";
+import { ScrollView, View } from "react-native";
 import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
@@ -11,6 +11,8 @@ import { SidebarFooter, SidebarWorkspaceBody } from "@/components/left-sidebar";
 import { useOpenNewWorkspace } from "@/components/sidebar/sidebar-nav-rows";
 import { PaneContentToolbar, ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { useAddHost } from "@/hosts/add-host";
+import { useEnableBuiltInDaemonOption } from "@/desktop/hooks/use-enable-built-in-daemon-option";
+import { ClientHostDetailPage, ClientHostsSection } from "@/screens/settings/client-hosts-page";
 import { usePaneContext } from "@/panels/pane-context";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { SidebarListTopScrimProvider } from "@/components/sidebar/sidebar-list-scroll";
@@ -201,14 +203,44 @@ function SettingsPaneContent({ initialView }: { initialView: SettingsView }) {
 }
 
 const SETTINGS_ROOT: SettingsView = { kind: "root" };
-const SETTINGS_HOSTS: SettingsView = { kind: "section", section: "hosts" };
 
 function SettingsPanel() {
   return <SettingsPaneContent initialView={SETTINGS_ROOT} />;
 }
 
+const hostsPaneStateSchema = z.object({ serverId: z.string().nullable() });
+type HostsPaneState = z.infer<typeof hostsPaneStateSchema>;
+const HOSTS_LIST_STATE: HostsPaneState = { serverId: null };
+
+/** Just the hosts: the list, and a host's details in the same pane. */
 function HostsPanel() {
-  return <SettingsPaneContent initialView={SETTINGS_HOSTS} />;
+  const [state, setState] = usePanelState(hostsPaneStateSchema, HOSTS_LIST_STATE);
+  const handleAddHost = useAddHost();
+  const enableBuiltInDaemonOption = useEnableBuiltInDaemonOption();
+  const selectHost = useCallback((serverId: string) => setState({ serverId }), [setState]);
+  const backToList = useCallback(() => setState(HOSTS_LIST_STATE), [setState]);
+  return (
+    <View style={styles.container} testID="hosts-panel">
+      <HostRouteBootstrapBoundary>
+        <ScrollView style={styles.container} contentContainerStyle={styles.hostsContent}>
+          {state.serverId ? (
+            <ClientHostDetailPage
+              serverId={state.serverId}
+              onBack={backToList}
+              onAddHost={handleAddHost}
+              onHostRemoved={backToList}
+            />
+          ) : (
+            <ClientHostsSection
+              onSelectHost={selectHost}
+              onAddHost={handleAddHost}
+              enableBuiltInDaemonOption={enableBuiltInDaemonOption}
+            />
+          )}
+        </ScrollView>
+      </HostRouteBootstrapBoundary>
+    </View>
+  );
 }
 
 export const settingsPanelRegistration = definePanel("settings", {
@@ -244,5 +276,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   toolbarSpacer: {
     flex: 1,
+  },
+  hostsContent: {
+    padding: theme.spacing[4],
   },
 }));
