@@ -58,7 +58,7 @@ full-screen. (The store phone app keeps upstream UI anyway until we ship our own
 
 1. App-scoped kinds `workspaces`, `hosts`, `schedules` as panes (no pinning yet).
 2. `settings` pane with in-pane navigation.
-3. Global dock store + rendering (left/right), pin/unpin from the tab menu, drag into docks.
+3. Global dock store + rendering (left/right), pin/unpin from the tab menu. Done; dragging a tab onto a dock is still open.
 4. Left sidebar → default pinned `workspaces` pane; reopen command; remove the fixed sidebar.
 5. Pinning workspace-bound panes (Files/Changes for a fixed workspace).
 

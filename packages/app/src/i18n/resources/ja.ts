@@ -790,6 +790,9 @@ export const ja: TranslationResources = {
         closeLeft: "左のタブを閉じる",
         closeRight: "右のタブを閉じる",
         closeOthers: "他のタブを閉じる",
+        pinLeft: "Pin to left dock",
+        pinRight: "Pin to right dock",
+        unpin: "Move back into the workspace",
         moveToMain: "メインパネルへ移動",
         reloadAgent: "エージェントを再読み込み",
         reloadAgentTooltip:

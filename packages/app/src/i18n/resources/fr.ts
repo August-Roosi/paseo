@@ -791,6 +791,9 @@ export const fr: TranslationResources = {
         closeLeft: "Fermer les onglets à gauche",
         closeRight: "Fermer les onglets à droite",
         closeOthers: "Fermer les autres onglets",
+        pinLeft: "Pin to left dock",
+        pinRight: "Pin to right dock",
+        unpin: "Move back into the workspace",
         moveToMain: "Déplacer vers le panneau principal",
         reloadAgent: "Recharger l’agent",
         reloadAgentTooltip:

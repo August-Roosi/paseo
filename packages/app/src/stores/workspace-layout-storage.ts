@@ -37,8 +37,14 @@ const WorkspaceTabTargetStorageSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("terminal"), terminalId: z.string() }),
   z.strictObject({ kind: z.literal("browser"), browserId: z.string() }),
   z.strictObject({ kind: z.literal("changes_tree") }),
-  z.strictObject({ kind: z.literal("files") }),
+  // pisuhand: Files tabs can have several instances; app-wide panes are ordinary tabs.
+  z.strictObject({ kind: z.literal("files"), instanceId: z.string().optional() }),
   z.strictObject({ kind: z.literal("pull_request") }),
+  z.strictObject({ kind: z.literal("usage") }),
+  z.strictObject({ kind: z.literal("workspaces") }),
+  z.strictObject({ kind: z.literal("schedules") }),
+  z.strictObject({ kind: z.literal("settings") }),
+  z.strictObject({ kind: z.literal("hosts") }),
   z.strictObject({
     kind: z.literal("file"),
     path: z.string(),

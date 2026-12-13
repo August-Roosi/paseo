@@ -13,6 +13,7 @@ import {
   useShellLayout,
 } from "@/shell-layout/provider";
 import { RegionSlot } from "@/shell-layout/region-slot";
+import { DockFrame } from "@/docks/dock-frame";
 import type { ShellIntent } from "@/shell-layout/types";
 import { AddHostProvider, AddHostFlowHost } from "@/hosts/add-host";
 import { HostRefusalSheetHost } from "@/hosts/host-refusal-sheet";
@@ -522,7 +523,7 @@ function AppContainer({ children, chromeEnabled: chromeEnabledOverride }: AppCon
       />
       <WorkspaceExplorerOpenGesture enabled={chromeEnabled && isCompactLayout}>
         <WindowChromeRegion corners={contentCorners}>
-          <View style={flexStyle}>{children}</View>
+          <DockFrame enabled={chromeEnabled && !isCompactLayout}>{children}</DockFrame>
         </WindowChromeRegion>
       </WorkspaceExplorerOpenGesture>
     </WindowLayoutSurface>

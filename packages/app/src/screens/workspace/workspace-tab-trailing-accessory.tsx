@@ -6,6 +6,8 @@ import ArrowLeftToLine from "lucide-react-native/icons/arrow-left-to-line";
 import ArrowRightToLine from "lucide-react-native/icons/arrow-right-to-line";
 import Copy from "lucide-react-native/icons/copy";
 import CopyX from "lucide-react-native/icons/copy-x";
+import PanelLeft from "lucide-react-native/icons/panel-left";
+import PanelRight from "lucide-react-native/icons/panel-right";
 import Ellipsis from "lucide-react-native/icons/ellipsis";
 import Pencil from "lucide-react-native/icons/pencil";
 import RotateCw from "lucide-react-native/icons/rotate-cw";
@@ -27,6 +29,8 @@ const ThemedRotateCw = withUnistyles(RotateCw);
 const ThemedArrowLeftToLine = withUnistyles(ArrowLeftToLine);
 const ThemedArrowRightToLine = withUnistyles(ArrowRightToLine);
 const ThemedCopyX = withUnistyles(CopyX);
+const ThemedPanelLeft = withUnistyles(PanelLeft);
+const ThemedPanelRight = withUnistyles(PanelRight);
 const ThemedPencil = withUnistyles(Pencil);
 const ThemedX = withUnistyles(X);
 
@@ -58,6 +62,10 @@ function MobileTabDropdownMenuItem({
         return <ThemedCopyX size={16} uniProps={mutedColorMapping} />;
       case "pencil":
         return <ThemedPencil size={16} uniProps={mutedColorMapping} />;
+      case "panel-left":
+        return <ThemedPanelLeft size={16} uniProps={mutedColorMapping} />;
+      case "panel-right":
+        return <ThemedPanelRight size={16} uniProps={mutedColorMapping} />;
       case "x":
         return <ThemedX size={16} uniProps={mutedColorMapping} />;
       default:

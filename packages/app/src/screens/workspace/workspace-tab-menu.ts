@@ -47,6 +47,8 @@ export type WorkspaceTabMenuEntry =
         | "arrow-right-to-line"
         | "copy-x"
         | "pencil"
+        | "panel-left"
+        | "panel-right"
         | "x";
       hint?: string;
       tooltip?: string;
@@ -86,6 +88,8 @@ interface BuildWorkspaceTabMenuEntriesInput {
   onCloseTabsAfter: (tabId: string) => Promise<void> | void;
   onCloseOtherTabs: (tabId: string) => Promise<void> | void;
   labels?: WorkspaceTabMenuLabels;
+  /** pisuhand: moves the tab into a global dock. */
+  onPinTab?: (tabId: string, side: "left" | "right") => void;
 }
 
 interface BuildWorkspaceDesktopTabActionsInput {
@@ -102,6 +106,7 @@ interface BuildWorkspaceDesktopTabActionsInput {
   onCloseTabsToRight: (tabId: string) => Promise<void> | void;
   onCloseOtherTabs: (tabId: string) => Promise<void> | void;
   labels?: WorkspaceTabMenuLabels;
+  onPinTab?: (tabId: string, side: "left" | "right") => void;
 }
 
 export interface WorkspaceDesktopTabActions {
@@ -183,6 +188,32 @@ function getCloseButtonTestId(tab: WorkspaceTabDescriptor): string {
   return tab.target.kind === "file"
     ? `workspace-file-close-${encodeFilePathForPathSegment(tab.target.path)}`
     : `workspace-${tab.target.kind}-close`;
+}
+
+function buildPinEntries(
+  tab: WorkspaceTabDescriptor,
+  menuTestIDBase: string,
+  onPinTab: (tabId: string, side: "left" | "right") => void,
+): WorkspaceTabMenuEntry[] {
+  return [
+    {
+      kind: "item",
+      key: "pin-left",
+      label: i18n.t("workspace.tabs.menu.pinLeft"),
+      icon: "panel-left",
+      testID: `${menuTestIDBase}-pin-left`,
+      onSelect: () => onPinTab(tab.tabId, "left"),
+    },
+    {
+      kind: "item",
+      key: "pin-right",
+      label: i18n.t("workspace.tabs.menu.pinRight"),
+      icon: "panel-right",
+      testID: `${menuTestIDBase}-pin-right`,
+      onSelect: () => onPinTab(tab.tabId, "right"),
+    },
+    { kind: "separator", key: "pin-separator" },
+  ];
 }
 
 export function buildWorkspaceTabMenuEntries(
@@ -273,6 +304,10 @@ export function buildWorkspaceTabMenuEntries(
     });
   }
 
+  if (input.onPinTab) {
+    entries.push(...buildPinEntries(tab, menuTestIDBase, input.onPinTab));
+  }
+
   entries.push({
     kind: "item",
     key: "close-before",
@@ -356,6 +391,7 @@ export function buildWorkspaceDesktopTabActions(
       onCloseTabsAfter: input.onCloseTabsToRight,
       onCloseOtherTabs: input.onCloseOtherTabs,
       labels: input.labels,
+      onPinTab: input.onPinTab,
     }),
     closeButtonTestId: getCloseButtonTestId(input.tab),
   };

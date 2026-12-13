@@ -790,6 +790,9 @@ export const es: TranslationResources = {
         closeLeft: "Cerrar pestañas a la izquierda",
         closeRight: "Cerrar pestañas a la derecha",
         closeOthers: "Cerrar otras pestañas",
+        pinLeft: "Pin to left dock",
+        pinRight: "Pin to right dock",
+        unpin: "Move back into the workspace",
         moveToMain: "Mover al panel principal",
         reloadAgent: "Recargar agente",
         reloadAgentTooltip:
