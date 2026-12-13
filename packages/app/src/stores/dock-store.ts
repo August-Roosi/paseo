@@ -43,10 +43,17 @@ export interface PinInput {
   serverId: string;
   workspaceId: string;
   state?: JsonValue;
+  /** Puts the pane first in the dock instead of last. */
+  atStart?: boolean;
 }
 
 interface DockStoreState {
   docks: Record<DockSide, DockState>;
+  /** Whether the classic sidebar has been turned into a Workspaces dock pane yet (once). */
+  sidebarSeeded: boolean;
+  markSidebarSeeded: () => void;
+  /** Removes every dock pane of this kind. */
+  removeKind: (kind: WorkspaceTabTarget["kind"]) => void;
   /** Adds a pane to a dock and shows it. Returns the dock tab id, or null for a bad target. */
   pin: (input: PinInput) => string | null;
   unpin: (tabId: string) => DockTab | null;
@@ -61,6 +68,13 @@ let dockTabCounter = 0;
 function createDockTabId(): string {
   dockTabCounter += 1;
   return `dock_${Date.now().toString(36)}_${dockTabCounter}`;
+}
+
+export function docksHaveKind(
+  docks: Record<DockSide, DockState>,
+  kind: WorkspaceTabTarget["kind"],
+): boolean {
+  return [...docks.left.tabs, ...docks.right.tabs].some((tab) => tab.target.kind === kind);
 }
 
 export function clampDockWidth(width: number): number {
@@ -105,7 +119,8 @@ export const dockTransitions = {
       ...(input.state !== undefined ? { state: input.state } : {}),
       createdAt: now,
     };
-    return { ...docks, [input.side]: { ...dock, tabs: [...dock.tabs, tab], activeTabId: tabId } };
+    const tabs = input.atStart ? [tab, ...dock.tabs] : [...dock.tabs, tab];
+    return { ...docks, [input.side]: { ...dock, tabs, activeTabId: tabId } };
   },
   unpin(docks: Record<DockSide, DockState>, tabId: string): Record<DockSide, DockState> {
     const side = findSide(docks, tabId);
@@ -138,6 +153,7 @@ const DockStateSchema = z.object({
 
 const DockPersistedStateSchema = z.object({
   docks: z.object({ left: DockStateSchema, right: DockStateSchema }),
+  sidebarSeeded: z.boolean().optional(),
 });
 
 /** Drops tabs whose target this build no longer understands. */
@@ -156,6 +172,18 @@ export const useDockStore = create<DockStoreState>()(
   persist(
     (set, get) => ({
       docks: { left: EMPTY_DOCK, right: EMPTY_DOCK },
+      sidebarSeeded: false,
+      markSidebarSeeded: () => set({ sidebarSeeded: true }),
+      removeKind: (kind) =>
+        set((state) => {
+          let docks = state.docks;
+          for (const side of ["left", "right"] as const) {
+            for (const tab of docks[side].tabs) {
+              if (tab.target.kind === kind) docks = dockTransitions.unpin(docks, tab.tabId);
+            }
+          }
+          return docks === state.docks ? state : { docks };
+        }),
       pin: (input) => {
         const target = normalizeWorkspaceTabTarget(input.target);
         if (!target) return null;
@@ -205,12 +233,13 @@ export const useDockStore = create<DockStoreState>()(
       name: "pisuhand-dock-state",
       version: 1,
       storage: createValidatedPersistStorage(AsyncStorage, DockPersistedStateSchema),
-      partialize: (state) => ({ docks: state.docks }),
+      partialize: (state) => ({ docks: state.docks, sidebarSeeded: state.sidebarSeeded }),
       merge: (persisted, current) => {
         const parsed = DockPersistedStateSchema.safeParse(persisted);
         if (!parsed.success) return current;
         return {
           ...current,
+          sidebarSeeded: parsed.data.sidebarSeeded ?? false,
           docks: {
             left: sanitizeDock(parsed.data.docks.left),
             right: sanitizeDock(parsed.data.docks.right),

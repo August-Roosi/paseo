@@ -60,3 +60,12 @@ describe("clampDockWidth", () => {
     expect(clampDockWidth(333.4)).toBe(333);
   });
 });
+
+describe("pinning at the start", () => {
+  it("puts the pane first and shows it", () => {
+    let docks = dockTransitions.pin(emptyDocks(), pinInput("left"), "a", 1);
+    docks = dockTransitions.pin(docks, { ...pinInput("left"), atStart: true }, "b", 2);
+    expect(docks.left.tabs.map((tab) => tab.tabId)).toEqual(["b", "a"]);
+    expect(docks.left.activeTabId).toBe("b");
+  });
+});

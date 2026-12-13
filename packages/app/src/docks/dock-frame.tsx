@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Text, View } from "react-native";
 import { Gesture } from "react-native-gesture-handler";
 import { useTranslation } from "react-i18next";
@@ -9,6 +9,7 @@ import { PressHighlight } from "@/components/ui/press-highlight";
 import { SidebarResizeHandle } from "@/components/sidebar-resize-handle";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { closeDockTab, openFromDock, unpinDockTab } from "@/docks/dock-actions";
+import { startSidebarDockSync } from "@/docks/sidebar-dock-sync";
 import { panelSupportsHost } from "@/panels/panel-manifest";
 import { getPanelRegistration } from "@/panels/panel-registry";
 import { ensurePanelsRegistered } from "@/panels/register-panels";
@@ -45,6 +46,7 @@ function toDescriptor(tab: DockTab): WorkspaceTabDescriptor {
 }
 
 export function DockFrame({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+  useEffect(() => startSidebarDockSync(), []);
   const hasLeft = useDockStore((state) => state.docks.left.tabs.length > 0);
   const hasRight = useDockStore((state) => state.docks.right.tabs.length > 0);
   if (!enabled || (!hasLeft && !hasRight)) {

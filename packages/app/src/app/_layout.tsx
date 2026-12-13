@@ -404,7 +404,8 @@ function AppShellLayoutProvider({
   const isSettingsRoute = pathname.includes("/settings");
   const isFocusModeEnabled = usePanelStore((state) => state.desktop.focusModeEnabled);
   const isWorkspaceFocusModeEnabled = isWorkspaceRoute && isFocusModeEnabled;
-  const leadingWantedDocked = usePanelStore((state) => state.desktop.agentListOpen);
+  // pisuhand: on wide layouts the sidebar is a Workspaces dock pane (docks/sidebar-dock-sync.ts).
+  const leadingWantedDocked = false;
   const leadingPreferredWidth = usePanelStore((state) => state.sidebarWidth);
   const mobilePanelTarget = usePanelStore((state) => state.mobilePanel.target);
   const explorerIntent = useActiveWorkspaceExplorerIntent({ enabled: isWorkspaceRoute });

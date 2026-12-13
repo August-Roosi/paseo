@@ -6,7 +6,13 @@ import Settings from "lucide-react-native/icons/settings";
 import { z } from "zod";
 import FolderTree from "lucide-react-native/icons/folder-tree";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { SidebarWorkspaceBody } from "@/components/left-sidebar";
+import { useTranslation } from "react-i18next";
+import { SidebarFooter, SidebarWorkspaceBody } from "@/components/left-sidebar";
+import { useOpenNewWorkspace } from "@/components/sidebar/sidebar-nav-rows";
+import { PaneContentToolbar, ToolbarButton } from "@/components/ui/pane-content-toolbar";
+import { useAddHost } from "@/hosts/add-host";
+import { usePaneContext } from "@/panels/pane-context";
+import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { SidebarListTopScrimProvider } from "@/components/sidebar/sidebar-list-scroll";
 import { SidebarModelProvider } from "@/components/sidebar/sidebar-model";
 import { HostRouteBootstrapBoundary } from "@/components/host-route-bootstrap-boundary";
@@ -19,7 +25,7 @@ import SettingsScreen from "@/screens/settings-screen";
 import { useOpenAddProject } from "@/hooks/use-open-add-project";
 import { definePanel, type PanelPresentation } from "@/panels/panel-registry";
 import { SchedulesScreenContent } from "@/screens/schedules-screen";
-import { builtinSidebarNavLabelKey } from "@/sidebar-nav";
+import { builtinSidebarNavIcon, builtinSidebarNavLabelKey } from "@/sidebar-nav";
 
 /**
  * pisuhand: app-wide UI as ordinary panes. These panes do not depend on the workspace they are
@@ -62,15 +68,58 @@ const schedulesPresentation = {
 
 function noop(): void {}
 
-/** The left sidebar's project and workspace list, as a pane. */
+/** The left sidebar as a pane: search and new workspace, the workspace list, the footer. */
 function WorkspacesPanel() {
+  const { t } = useTranslation();
+  const { openTab } = usePaneContext();
   const openProjectPicker = useOpenAddProject();
   const { open: openImportSession, sheet: importSessionSheet } = useImportSession();
+  const setCommandCenterOpen = useKeyboardShortcutsStore((state) => state.setCommandCenterOpen);
+  const handleAddHost = useAddHost();
+  const handleNewWorkspace = useOpenNewWorkspace(noop);
   const handleAddProject = useCallback(() => {
     void openProjectPicker();
   }, [openProjectPicker]);
+  const handleSearch = useCallback(() => setCommandCenterOpen(true), [setCommandCenterOpen]);
+  const handleArchived = useCallback(
+    () => setCommandCenterOpen(true, { tab: "archived" }),
+    [setCommandCenterOpen],
+  );
+  // Footer destinations open as panes beside the list instead of replacing the route.
+  const openSchedules = useCallback(() => openTab({ kind: "schedules" }), [openTab]);
+  const openSettings = useCallback(() => openTab({ kind: "settings" }), [openTab]);
+  const openHosts = useCallback(() => openTab({ kind: "hosts" }), [openTab]);
+  const labels = useMemo(
+    () => ({
+      addProject: t("sidebar.actions.addProject"),
+      archived: t("sidebar.archived.title"),
+      hosts: t("sidebar.actions.hosts"),
+      schedules: t(builtinSidebarNavLabelKey("schedules")),
+      settings: t("sidebar.actions.settings"),
+      searchHosts: t("sidebar.host.searchPlaceholder"),
+      usage: t(builtinSidebarNavLabelKey("usage")),
+    }),
+    [t],
+  );
   return (
     <View style={styles.container} testID="workspaces-panel">
+      <PaneContentToolbar style={styles.toolbar}>
+        <View style={styles.toolbarSpacer} />
+        <ToolbarButton
+          label={t(builtinSidebarNavLabelKey("search"))}
+          onPress={handleSearch}
+          testID="workspaces-panel-search"
+        >
+          <ThemedSearchIcon size={14} />
+        </ToolbarButton>
+        <ToolbarButton
+          label={t(builtinSidebarNavLabelKey("new-workspace"))}
+          onPress={handleNewWorkspace}
+          testID="workspaces-panel-new-workspace"
+        >
+          <ThemedNewWorkspaceIcon size={14} />
+        </ToolbarButton>
+      </PaneContentToolbar>
       {/* Its own model: the sidebar's provider only wraps the sidebar itself. */}
       <SidebarModelProvider active>
         <SidebarListTopScrimProvider height={0}>
@@ -83,10 +132,27 @@ function WorkspacesPanel() {
           />
         </SidebarListTopScrimProvider>
       </SidebarModelProvider>
+      <SidebarFooter
+        handleOpenProject={handleAddProject}
+        handleArchived={handleArchived}
+        handleSchedules={openSchedules}
+        handleSettings={openSettings}
+        labels={labels}
+        handleAddHost={handleAddHost}
+        handleManageHosts={openHosts}
+        handleOpenHostSettings={openHosts}
+      />
       {importSessionSheet}
     </View>
   );
 }
+
+const ThemedSearchIcon = withUnistyles(builtinSidebarNavIcon("search"), (theme) => ({
+  color: theme.colors.foregroundMuted,
+}));
+const ThemedNewWorkspaceIcon = withUnistyles(builtinSidebarNavIcon("new-workspace"), (theme) => ({
+  color: theme.colors.foregroundMuted,
+}));
 
 function SchedulesPanel() {
   return (
@@ -165,9 +231,18 @@ export const schedulesPanelRegistration = definePanel("schedules", {
   presentation: schedulesPresentation,
 });
 
-const styles = StyleSheet.create(() => ({
+const styles = StyleSheet.create((theme) => ({
   container: {
     flex: 1,
     minHeight: 0,
+  },
+  toolbar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: theme.spacing[1],
+    paddingHorizontal: theme.spacing[2],
+  },
+  toolbarSpacer: {
+    flex: 1,
   },
 }));
