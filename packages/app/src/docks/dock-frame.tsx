@@ -5,10 +5,23 @@ import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import Undo2 from "lucide-react-native/icons/undo-2";
 import X from "lucide-react-native/icons/x";
+import Link2 from "lucide-react-native/icons/link-2";
+import Link2Off from "lucide-react-native/icons/link-2-off";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { SidebarResizeHandle } from "@/components/sidebar-resize-handle";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
-import { closeDockTab, openFromDock, unpinDockTab } from "@/docks/dock-actions";
+import {
+  canFollowWorkspace,
+  closeDockTab,
+  isAppScopedTarget,
+  openFromDock,
+  resolveDockWorkspace,
+  unpinDockTab,
+  type WorkspaceRef,
+} from "@/docks/dock-actions";
+import { useLastWorkspaceSelection } from "@/stores/navigation-active-workspace-store";
+import type { WorkspaceDescriptor } from "@/stores/session-store";
+import { useWorkspaceFields } from "@/stores/session-store-hooks";
 import { startSidebarDockSync } from "@/docks/sidebar-dock-sync";
 import { panelSupportsHost } from "@/panels/panel-manifest";
 import { getPanelRegistration } from "@/panels/panel-registry";
@@ -34,6 +47,18 @@ import type { WorkspaceFileOpenRequest } from "@/workspace/file-open";
 
 const ThemedUndo = withUnistyles(Undo2, (theme) => ({ color: theme.colors.foregroundMuted }));
 const ThemedX = withUnistyles(X, (theme) => ({ color: theme.colors.foregroundMuted }));
+const ThemedLink = withUnistyles(Link2, (theme) => ({ color: theme.colors.foregroundMuted }));
+const ThemedLinkOff = withUnistyles(Link2Off, (theme) => ({ color: theme.colors.foregroundMuted }));
+
+function workspaceLabel(workspace: WorkspaceDescriptor): string {
+  return workspace.title || workspace.name;
+}
+
+/** The workspace a dock pane shows right now. */
+function useDockWorkspace(tab: DockTab): WorkspaceRef {
+  const current = useLastWorkspaceSelection();
+  return useMemo(() => resolveDockWorkspace(tab, current), [current, tab]);
+}
 
 function toDescriptor(tab: DockTab): WorkspaceTabDescriptor {
   return {
@@ -121,11 +146,12 @@ function DockColumn({ side }: { side: DockSide }) {
 
 function DockTabChip({ tab, active }: { tab: DockTab; active: boolean }) {
   const descriptor = useMemo(() => toDescriptor(tab), [tab]);
+  const workspace = useDockWorkspace(tab);
   return (
     <WorkspaceTabPresentationResolver
       tab={descriptor}
-      serverId={tab.serverId}
-      workspaceId={tab.workspaceId}
+      serverId={workspace.serverId}
+      workspaceId={workspace.workspaceId}
     >
       {(presentation) => <DockTabChipBody tab={tab} active={active} presentation={presentation} />}
     </WorkspaceTabPresentationResolver>
@@ -145,6 +171,19 @@ function DockTabChipBody({
   const activate = useCallback(() => useDockStore.getState().activate(tab.tabId), [tab.tabId]);
   const unpin = useCallback(() => unpinDockTab(tab.tabId), [tab.tabId]);
   const close = useCallback(() => closeDockTab(tab.tabId), [tab.tabId]);
+  const followable = canFollowWorkspace(tab.target);
+  const following = followable && tab.followWorkspace === true;
+  const shownWorkspace = useDockWorkspace(tab);
+  const toggleFollow = useCallback(
+    () => useDockStore.getState().setFollowWorkspace(tab.tabId, !following, shownWorkspace),
+    [following, shownWorkspace, tab.tabId],
+  );
+  // A workspace-bound pane that stays put says which workspace it shows.
+  const fixedWorkspaceName = useWorkspaceFields(
+    isAppScopedTarget(tab.target) || following ? null : tab.serverId,
+    tab.workspaceId,
+    workspaceLabel,
+  );
   const chipStyle = useMemo(() => [styles.chip, active ? styles.chipActive : null], [active]);
   return (
     <View style={chipStyle} testID={`dock-tab-${tab.tabId}`}>
@@ -162,11 +201,28 @@ function DockTabChipBody({
         {active ? (
           <Text style={styles.chipText} numberOfLines={1}>
             {presentation.label}
+            {fixedWorkspaceName ? (
+              <Text style={styles.chipWorkspace}>{` · ${fixedWorkspaceName}`}</Text>
+            ) : null}
           </Text>
         ) : null}
       </PressHighlight>
       {active ? (
         <>
+          {followable ? (
+            <ToolbarButton
+              label={t(
+                following
+                  ? "workspace.tabs.menu.followWorkspaceOn"
+                  : "workspace.tabs.menu.followWorkspaceOff",
+              )}
+              selected={following}
+              onPress={toggleFollow}
+              testID={`dock-tab-follow-${tab.tabId}`}
+            >
+              {following ? <ThemedLink size={14} /> : <ThemedLinkOff size={14} />}
+            </ToolbarButton>
+          ) : null}
           <ToolbarButton
             label={t("workspace.tabs.menu.unpin")}
             onPress={unpin}
@@ -191,6 +247,7 @@ function noop() {}
 
 function DockPane({ tab }: { tab: DockTab }) {
   const descriptor = useMemo(() => toDescriptor(tab), [tab]);
+  const workspace = useDockWorkspace(tab);
   const host = panelSupportsHost(tab.target.kind, "explorer") ? "explorer" : "main";
 
   const openTarget = useCallback((target: WorkspaceTabTarget) => openFromDock(tab, target), [tab]);
@@ -212,8 +269,8 @@ function DockPane({ tab }: { tab: DockTab }) {
     () =>
       buildWorkspacePaneContentModel({
         tab: descriptor,
-        normalizedServerId: tab.serverId,
-        normalizedWorkspaceId: tab.workspaceId,
+        normalizedServerId: workspace.serverId,
+        normalizedWorkspaceId: workspace.workspaceId,
         host,
         onOpenTab: openTarget,
         onOpenPreferredTarget: openTarget,
@@ -224,7 +281,7 @@ function DockPane({ tab }: { tab: DockTab }) {
         onOpenWorkspaceFile: openFile,
         onOpenImportSheet: noop,
       }),
-    [closeCurrent, descriptor, host, openFile, openTarget, retarget, setState, tab],
+    [closeCurrent, descriptor, host, openFile, openTarget, retarget, setState, workspace],
   );
 
   return <WorkspacePaneContent content={content} isWorkspaceFocused isPaneFocused={false} />;
@@ -282,6 +339,9 @@ const styles = StyleSheet.create((theme) => ({
     flexShrink: 1,
     paddingVertical: theme.spacing[1],
     paddingRight: theme.spacing[1],
+  },
+  chipWorkspace: {
+    color: theme.colors.foregroundMuted,
   },
   chipText: {
     flexShrink: 1,

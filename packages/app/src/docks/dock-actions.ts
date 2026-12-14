@@ -24,9 +24,30 @@ export function isAppScopedTarget(target: WorkspaceTabTarget): boolean {
   return APP_SCOPED_KINDS.has(target.kind);
 }
 
-interface WorkspaceRef {
+export interface WorkspaceRef {
   serverId: string;
   workspaceId: string;
+}
+
+/** Panes that can either stay on their workspace or follow the one on screen. */
+const FOLLOWABLE_KINDS: ReadonlySet<WorkspaceTabTarget["kind"]> = new Set([
+  "files",
+  "changes_tree",
+]);
+
+export function canFollowWorkspace(target: WorkspaceTabTarget): boolean {
+  return FOLLOWABLE_KINDS.has(target.kind);
+}
+
+/**
+ * The workspace a dock pane shows and opens things in: app-wide panes and following panes use the
+ * workspace on screen, the rest keep the workspace they were pinned from.
+ */
+export function resolveDockWorkspace(tab: DockTab, current: WorkspaceRef | null): WorkspaceRef {
+  const follows =
+    isAppScopedTarget(tab.target) || (tab.followWorkspace && canFollowWorkspace(tab.target));
+  if (follows && current) return current;
+  return { serverId: tab.serverId, workspaceId: tab.workspaceId };
 }
 
 /** Moves a tab out of its workspace layout into a dock, keeping its pane state. */
@@ -42,22 +63,11 @@ export function pinWorkspaceTab(input: WorkspaceRef & { tabId: string; side: Doc
     serverId: input.serverId,
     workspaceId: input.workspaceId,
     state: tab.state,
+    followWorkspace: canFollowWorkspace(tab.target),
   });
   if (!dockTabId) return false;
   layout.closeTab(workspaceKey, tab.tabId);
   return true;
-}
-
-/**
- * The workspace a dock pane opens things in: app-wide panes use the workspace on screen, the rest
- * keep the workspace they were pinned from.
- */
-function resolveDockWorkspace(tab: DockTab): WorkspaceRef {
-  if (isAppScopedTarget(tab.target)) {
-    const current = getLastWorkspaceSelection();
-    if (current) return current;
-  }
-  return { serverId: tab.serverId, workspaceId: tab.workspaceId };
 }
 
 /** Opens a target from a dock pane in a workspace layout, switching workspace when needed. */
@@ -66,7 +76,7 @@ export function openFromDock(
   target: WorkspaceTabTarget,
   state?: DockTab["state"],
 ): void {
-  const workspace = resolveDockWorkspace(tab);
+  const workspace = resolveDockWorkspace(tab, getLastWorkspaceSelection());
   const workspaceKey = buildWorkspaceTabPersistenceKey(workspace);
   if (!workspaceKey) return;
   useWorkspaceLayoutStore.getState().openTab({

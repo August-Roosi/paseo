@@ -787,6 +787,8 @@ export const en = {
         pinLeft: "Pin to left dock",
         pinRight: "Pin to right dock",
         unpin: "Move back into the workspace",
+        followWorkspaceOn: "Follows the open workspace (click to stay on this one)",
+        followWorkspaceOff: "Stays on this workspace (click to follow the open one)",
         moveToMain: "Move to main panel",
         reloadAgent: "Reload agent",
         reloadAgentTooltip: "Reload agent to update skills, MCPs or login status.",

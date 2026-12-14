@@ -793,6 +793,8 @@ export const ja: TranslationResources = {
         pinLeft: "Pin to left dock",
         pinRight: "Pin to right dock",
         unpin: "Move back into the workspace",
+        followWorkspaceOn: "Follows the open workspace (click to stay on this one)",
+        followWorkspaceOff: "Stays on this workspace (click to follow the open one)",
         moveToMain: "メインパネルへ移動",
         reloadAgent: "エージェントを再読み込み",
         reloadAgentTooltip:

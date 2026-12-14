@@ -23,6 +23,8 @@ export interface DockTab {
   workspaceId: string;
   state?: JsonValue;
   createdAt: number;
+  /** Shows the workspace on screen instead of the one it was pinned from (Files, Changes). */
+  followWorkspace?: boolean;
 }
 
 export interface DockState {
@@ -45,6 +47,7 @@ export interface PinInput {
   state?: JsonValue;
   /** Puts the pane first in the dock instead of last. */
   atStart?: boolean;
+  followWorkspace?: boolean;
 }
 
 interface DockStoreState {
@@ -60,6 +63,12 @@ interface DockStoreState {
   activate: (tabId: string) => void;
   setTabState: (tabId: string, state: JsonValue | undefined) => void;
   retarget: (tabId: string, target: WorkspaceTabTarget) => void;
+  /** Turning following off keeps the pane on `workspace`, the one it shows at that moment. */
+  setFollowWorkspace: (
+    tabId: string,
+    follow: boolean,
+    workspace?: { serverId: string; workspaceId: string },
+  ) => void;
   setWidth: (side: DockSide, width: number) => void;
 }
 
@@ -117,6 +126,7 @@ export const dockTransitions = {
       serverId: input.serverId,
       workspaceId: input.workspaceId,
       ...(input.state !== undefined ? { state: input.state } : {}),
+      ...(input.followWorkspace ? { followWorkspace: true } : {}),
       createdAt: now,
     };
     const tabs = input.atStart ? [tab, ...dock.tabs] : [...dock.tabs, tab];
@@ -143,6 +153,7 @@ const DockTabSchema = z.object({
   workspaceId: z.string(),
   state: z.custom<JsonValue>().optional(),
   createdAt: z.number(),
+  followWorkspace: z.boolean().optional(),
 });
 
 const DockStateSchema = z.object({
@@ -224,6 +235,14 @@ export const useDockStore = create<DockStoreState>()(
           docks: updateTab(state.docks, tabId, (tab) => ({ ...tab, target: normalized })),
         }));
       },
+      setFollowWorkspace: (tabId, follow, workspace) =>
+        set((state) => ({
+          docks: updateTab(state.docks, tabId, (tab) => ({
+            ...tab,
+            ...(workspace && !follow ? workspace : {}),
+            followWorkspace: follow,
+          })),
+        })),
       setWidth: (side, width) =>
         set((state) => ({
           docks: { ...state.docks, [side]: { ...state.docks[side], width: clampDockWidth(width) } },

@@ -792,6 +792,8 @@ export const ptBR: TranslationResources = {
         pinLeft: "Pin to left dock",
         pinRight: "Pin to right dock",
         unpin: "Move back into the workspace",
+        followWorkspaceOn: "Follows the open workspace (click to stay on this one)",
+        followWorkspaceOff: "Stays on this workspace (click to follow the open one)",
         moveToMain: "Mover para o painel principal",
         reloadAgent: "Recarregar agente",
         reloadAgentTooltip: "Recarregue o agente para atualizar skills, MCPs ou status de login.",

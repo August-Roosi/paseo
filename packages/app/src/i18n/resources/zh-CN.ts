@@ -788,6 +788,8 @@ export const zhCN: TranslationResources = {
         pinLeft: "Pin to left dock",
         pinRight: "Pin to right dock",
         unpin: "Move back into the workspace",
+        followWorkspaceOn: "Follows the open workspace (click to stay on this one)",
+        followWorkspaceOff: "Stays on this workspace (click to follow the open one)",
         moveToMain: "移至主面板",
         reloadAgent: "重新加载 Agent",
         reloadAgentTooltip: "重新加载 Agent 以更新 skills、MCPs 或登录状态。",
