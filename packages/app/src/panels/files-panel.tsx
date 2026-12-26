@@ -10,13 +10,14 @@ import { z } from "zod";
 import { FileExplorerPane } from "@/components/file-explorer-pane";
 import { PaneContentToolbar, ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { SearchField } from "@/components/ui/search-field";
-import { usePaneContext } from "@/panels/pane-context";
+import { usePaneContext, usePaneTarget } from "@/panels/pane-context";
 import { definePanel, type PanelPresentation } from "@/panels/panel-registry";
 import { useAddFileToChat } from "@/panels/use-add-file-to-chat";
 import { usePanelState } from "@/panels/use-panel-state";
 import { useHostRuntimeClient } from "@/runtime/host-runtime";
 import { useWorkspaceDirectory } from "@/stores/session-store-hooks";
 import { isAbsolutePath } from "@/utils/path";
+import { workspaceRef } from "@/workspace/ref";
 
 const ThemedFiles = withUnistyles(Files);
 const ThemedArrowUp = withUnistyles(ArrowUp, (theme) => ({ color: theme.colors.foregroundMuted }));
@@ -61,15 +62,26 @@ export function joinFolder(root: string, relativePath: string): string {
 
 function FilesPanel() {
   const { t } = useTranslation();
-  const { serverId, workspaceId, target, openPreferredTarget, openTargetToSide } = usePaneContext();
+  const { workspace, commands } = usePaneContext();
+  const { openPreferredTarget, openTargetToSide } = commands;
+  const target = usePaneTarget();
+  const { serverId, workspaceId } = workspace;
   invariant(target.kind === "files", "FilesPanel requires files target");
   const workspaceRoot = useWorkspaceDirectory(serverId, workspaceId);
   const client = useHostRuntimeClient(serverId);
   const [state, setState] = usePanelState(filesPanelStateSchema, DEFAULT_STATE);
-  const { addFile, canAddToChat } = useAddFileToChat({ serverId, workspaceId });
+  const { addFile, canAddToChat } = useAddFileToChat(workspace);
 
   const browseRoot = state.root ?? workspaceRoot ?? null;
   const isWorkspaceScope = state.root === null || state.root === workspaceRoot;
+  // Explorer state is keyed by workspace ref; a folder outside the workspace gets its own key.
+  const explorerWorkspace = useMemo(
+    () =>
+      isWorkspaceScope || !browseRoot
+        ? workspace
+        : workspaceRef(serverId, `pisuhand-folder:${browseRoot}`),
+    [browseRoot, isWorkspaceScope, serverId, workspace],
+  );
 
   const [pathDraft, setPathDraft] = useState(browseRoot ?? "");
   const [pathError, setPathError] = useState<string | null>(null);
@@ -202,8 +214,7 @@ function FilesPanel() {
           // Each browse root gets its own tree state; outside the workspace the tree is keyed by
           // path, since workspace-keyed state belongs to the workspace directory.
           key={browseRoot}
-          serverId={serverId}
-          workspaceId={isWorkspaceScope ? workspaceId : null}
+          workspace={explorerWorkspace}
           workspaceRoot={browseRoot}
           onOpenFile={onOpenFile}
           onOpenFileToSide={openTargetToSide ? onOpenFileToSide : undefined}

@@ -62,12 +62,11 @@ export function openSettingsFromSidebar(
 }
 
 export type SettingsView =
-  | { kind: "plugin"; serverId: string; pluginId: string; screenId?: string }
-  | { kind: "pluginListing"; serverId: string; listingId: string }
   | { kind: "root" }
   | { kind: "section"; section: SettingsSectionSlug }
   | { kind: "clientHost"; serverId: string }
-  | { kind: "host"; serverId: string; section: HostSectionSlug }
+  /** Plugins has its own screen outside Settings. */
+  | { kind: "host"; serverId: string; section: Exclude<HostSectionSlug, "plugins"> }
   | { kind: "project"; serverId: string; projectId: string }
   | { kind: "provider"; serverId: string; providerId: string };
 
@@ -83,8 +82,30 @@ export function openProjectSettings(serverId: string, projectId: string): void {
   router.push(buildProjectSettingsRoute(serverId, projectId));
 }
 
-export function openProviderSettings(serverId: string, providerId: string): void {
+/**
+ * `replacesOpenProvider` is for switching providers while the list is beside the page: the switch
+ * takes the current history step, so Back still returns to where the user was before the first one.
+ */
+export function openProviderSettings(
+  serverId: string,
+  providerId: string,
+  { replacesOpenProvider = false }: { replacesOpenProvider?: boolean } = {},
+): void {
+  if (replacesOpenProvider) {
+    router.setParams({ providerId });
+    return;
+  }
   router.push(buildProviderSettingsRoute(serverId, providerId));
+}
+
+/** Leaves a settings page about a removed host for the list of hosts. */
+export function leaveRemovedHostSettings({ isCompact }: { isCompact: boolean }): void {
+  const target = buildSettingsSectionRoute("hosts");
+  if (isCompact) {
+    router.dismissTo(target);
+  } else {
+    router.replace(target);
+  }
 }
 
 export interface ReturnFromSettingsDeps {
@@ -111,9 +132,6 @@ export function resolveSettingsParentRoute(view: Exclude<SettingsView, { kind: "
   switch (view.kind) {
     case "clientHost":
       return buildSettingsSectionRoute("hosts");
-    case "plugin":
-    case "pluginListing":
-      return buildSettingsHostSectionRoute(view.serverId, "plugins");
     case "project":
       return buildProjectsSettingsRoute(view.serverId);
     case "provider":
@@ -136,7 +154,7 @@ export function returnFromSettings(
       return;
     }
     if (!resolved.navigateToLastWorkspace()) {
-      // Detail pages such as a plugin's page are pushed onto Settings; replacing only the top
+      // Detail pages such as a provider's page are pushed onto Settings; replacing only the top
       // entry would leave the rest of Settings mounted underneath.
       if (resolved.canDismiss()) resolved.dismissAll();
       resolved.replace(buildNewWorkspaceRoute());

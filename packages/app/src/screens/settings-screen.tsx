@@ -1,4 +1,3 @@
-import { useSettingsContentPresented } from "@/navigation/settings-presentation";
 import { registerRouteLeaveGuard } from "@/navigation/route-leave-guard";
 import { AppearanceText as Text } from "@/appearance/text";
 import { useHardwareKeyboardPresent } from "@/keyboard";
@@ -39,6 +38,9 @@ import PanelLeft from "lucide-react-native/icons/panel-left";
 import MessageSquare from "lucide-react-native/icons/message-square";
 import Layers from "lucide-react-native/icons/layers";
 import Laptop from "lucide-react-native/icons/laptop";
+import Cable from "lucide-react-native/icons/cable";
+import { McpServerSettings } from "@/mcp-server";
+import { useHostFeature } from "@/runtime/host-features";
 import { DropdownTrigger } from "@/components/ui/dropdown-trigger";
 import { ComboboxTrigger, type ComboboxTriggerState } from "@/components/ui/combobox-trigger";
 import { SidebarHeaderRow } from "@/components/sidebar/sidebar-header-row";
@@ -52,6 +54,11 @@ import {
   SettingsSection,
   SettingsSwitch,
 } from "@/components/settings";
+import {
+  SettingsListAndItem,
+  useIsSettingsSplit,
+  type SettingsListAndItemProps,
+} from "@/components/settings/list-and-item";
 import { AppearanceSection } from "@/screens/settings/appearance/appearance-section";
 import { OpenLocationSection } from "@/screens/settings/open-location/open-location-section";
 import { TerminalSection } from "@/screens/settings/terminal/terminal-section";
@@ -80,6 +87,7 @@ import { EditorSection } from "@/screens/settings/editor-section";
 import { FilesSection } from "@/screens/settings/files-section";
 import { AdaptiveModalSheet, type SheetHeader } from "@/components/adaptive-modal-sheet";
 import { Button } from "@/components/ui/button";
+import { ProgressBar } from "@/components/ui/progress-bar";
 import { Switch } from "@/components/ui/switch";
 import { CommunityLinks } from "@/components/community-links";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -93,8 +101,14 @@ import { IntegrationsSection } from "@/desktop/components/integrations-section";
 import { isElectronRuntime } from "@/desktop/host";
 import { useDesktopSettings, type DesktopUpdateMode } from "@/desktop/settings/desktop-settings";
 import { useDesktopAppUpdater } from "@/desktop/updates/use-desktop-app-updater";
-import { formatVersionWithPrefix } from "@/desktop/updates/desktop-updates";
-import { resolveAppVersion } from "@/utils/app-version";
+import {
+  buildNightlyChangesUrl,
+  formatVersionWithPrefix,
+  resolveReleaseChannelStatus,
+  type ReleaseChannelStatus,
+} from "@/desktop/updates/desktop-updates";
+import { buildBugReportUrl } from "@/utils/bug-report";
+import { formatNightlyBuildDetails, resolveAppVersion } from "@/utils/app-version";
 import { openChangelog } from "@/changelog";
 import { useAppDiagnosticStore } from "@/diagnostics/store";
 import { settingsStyles } from "@/styles/settings";
@@ -125,16 +139,10 @@ import {
   usePluginExecutionApprovalBypass,
   usePluginExecutionBypassDisableUnsaved,
 } from "@/plugins/execution-approval";
-import {
-  PluginGalleryMenu,
-  PluginGalleryPage,
-  PluginPage,
-  type PluginPageSubject,
-} from "@/plugins/gallery";
 import { HostVoicePage } from "@/screens/settings/voice/voice-page";
 import ProjectsScreen from "@/screens/projects-screen";
 import ProjectSettingsScreen from "@/screens/project-settings-screen";
-import { ProviderDetailPage } from "@/provider-settings";
+import { AddProviderHeaderAction, ProviderDetailPage, useAddProvider } from "@/provider-settings";
 import {
   SETTINGS_DESKTOP_DETAIL_MIN_WIDTH,
   SETTINGS_DESKTOP_SIDEBAR_WIDTH,
@@ -143,13 +151,16 @@ import {
 import { resolveLayoutValue } from "@/components/ui/control-sizing";
 import { density, densityIconSize } from "@/styles/density";
 import { useLocalDaemonServerId } from "@/hooks/use-is-local-daemon";
+import { useStableEvent } from "@/hooks/use-stable-event";
 import {
   type EnableBuiltInDaemonOption,
   useEnableBuiltInDaemonOption,
 } from "@/desktop/hooks/use-enable-built-in-daemon-option";
 import {
   buildClientHostSettingsRoute,
+  buildPluginsRoute,
   buildSettingsHostSectionRoute,
+  buildProviderSettingsRoute,
   buildSettingsSectionRoute,
   type HostSectionSlug,
   type SettingsSectionSlug,
@@ -157,9 +168,11 @@ import {
 import {
   selectSettingsHost,
   useSettingsHostSelection,
-  useSettingsSidebarScroll,
+  useSettingsScrollPosition,
 } from "@/navigation/settings-presentation";
 import {
+  leaveRemovedHostSettings,
+  openProviderSettings,
   resolveSettingsParentRoute,
   returnFromSettings,
   type SettingsView,
@@ -249,13 +262,15 @@ const HOST_SECTION_ITEMS: HostSectionItem[] = [
   { id: "terminals", labelKey: "settings.hostSections.terminals", icon: SquareTerminal },
   { id: "plugins", labelKey: "settings.hostSections.plugins", icon: Blocks },
   { id: "devices", labelKey: "devices.title", icon: Smartphone },
+  { id: "mcp-server", labelKey: "mcpServer.title", icon: Cable },
   { id: "daemon", labelKey: "settings.hostSections.daemon", icon: Server },
 ];
 
 function renderHostSettingsContent(view: Extract<SettingsView, { kind: "host" }>): ReactNode {
   switch (view.section) {
     case "providers":
-      return <HostProvidersPage serverId={view.serverId} />;
+      // A list with item pages; SettingsScreen builds it with its open item.
+      return null;
     case "agent-profiles":
       // Rendered directly in SettingsScreen so AgentProfilesPage owns its wide PageLayout + drawer split.
       return null;
@@ -271,10 +286,10 @@ function renderHostSettingsContent(view: Extract<SettingsView, { kind: "host" }>
       return <HostUsagePage serverId={view.serverId} />;
     case "terminals":
       return <HostTerminalsPage serverId={view.serverId} />;
-    case "plugins":
-      return <PluginGalleryPage serverId={view.serverId} />;
     case "devices":
       return <HostDevicesPage serverId={view.serverId} />;
+    case "mcp-server":
+      return <McpServerSettings serverId={view.serverId} />;
     case "daemon":
       return <HostDaemonPage serverId={view.serverId} />;
   }
@@ -577,17 +592,26 @@ function DiagnosticsSection({
 
 interface AboutSectionProps {
   appVersionText: string;
+  nightlyBuildDetails: string | null;
   isDesktopApp: boolean;
   diagnostics: DiagnosticsSectionProps;
 }
 
-function AboutSection({ appVersionText, isDesktopApp, diagnostics }: AboutSectionProps) {
+function AboutSection({
+  appVersionText,
+  nightlyBuildDetails,
+  isDesktopApp,
+  diagnostics,
+}: AboutSectionProps) {
   const { t } = useTranslation();
+  const appVersionHint = nightlyBuildDetails
+    ? `${t("settings.about.thisDevice")} · ${nightlyBuildDetails}`
+    : t("settings.about.thisDevice");
   return (
     <>
       <SettingsSection title={t("settings.about.title")}>
         <SettingsCard>
-          <SettingsRow label={t("settings.about.appVersion")} hint={t("settings.about.thisDevice")}>
+          <SettingsRow label={t("settings.about.appVersion")} hint={appVersionHint}>
             <Text style={styles.aboutValue}>{appVersionText}</Text>
           </SettingsRow>
           <WhatsNewRow />
@@ -668,23 +692,19 @@ function getUpdateConfirmDialogCopy(t: TFunction, isUpdateReady: boolean) {
   };
 }
 
-function DesktopUpdateProgressBar({ percent }: { percent: number }) {
-  const accessibilityValue = useMemo(() => ({ min: 0, max: 100, now: percent }), [percent]);
-  const fillStyle = useMemo(
-    () => [styles.aboutUpdateProgressFill, { width: `${percent}%` as const }],
-    [percent],
-  );
+function getReleaseChannelHint(t: TFunction, status: ReleaseChannelStatus): string {
+  if (status === "nightly") return t("settings.about.releaseChannel.nightlyDescription");
+  if (status === "leavingNightly") return t("settings.about.releaseChannel.leavingNightly");
+  return t("settings.about.releaseChannel.description");
+}
 
-  return (
-    <View
-      style={styles.aboutUpdateProgressTrack}
-      accessibilityRole="progressbar"
-      accessibilityValue={accessibilityValue}
-      testID="settings-about-update-progress"
-    >
-      <View style={fillStyle} />
-    </View>
-  );
+function confirmNightly(t: TFunction): Promise<boolean> {
+  return confirmDialog({
+    title: t("settings.about.releaseChannel.confirmTitle"),
+    message: t("settings.about.releaseChannel.confirmMessage"),
+    confirmLabel: t("settings.about.releaseChannel.confirmLabel"),
+    cancelLabel: t("common.actions.cancel"),
+  });
 }
 
 function DesktopAppUpdateRow() {
@@ -728,16 +748,42 @@ function DesktopAppUpdateRow() {
 
   const handleReleaseChannelChange = useCallback(
     (releaseChannel: EffectiveSettings["releaseChannel"]) => {
-      void updateSettings({ releaseChannel });
+      if (releaseChannel === "stable") {
+        void updateSettings({ releaseChannel });
+        return;
+      }
+      void confirmNightly(t).then((confirmed) => {
+        if (!confirmed) {
+          return undefined;
+        }
+        return updateSettings({ releaseChannel });
+      });
     },
-    [updateSettings],
+    [t, updateSettings],
   );
   const releaseChannelOptions = useMemo(
     () => [
       { value: "stable" as const, label: t("settings.about.releaseChannel.stable") },
-      { value: "beta" as const, label: t("settings.about.releaseChannel.beta") },
+      { value: "nightly" as const, label: t("settings.about.releaseChannel.nightly") },
     ],
     [t],
+  );
+  const appVersion = resolveAppVersion();
+  const releaseChannelStatus = resolveReleaseChannelStatus(settings.releaseChannel, appVersion);
+  const nightlyLinks = useMemo(
+    () => [
+      {
+        href: buildBugReportUrl(appVersion),
+        label: t("settings.about.releaseChannel.reportIssue"),
+        testID: "settings-release-channel-report-issue",
+      },
+      {
+        href: buildNightlyChangesUrl(appVersion),
+        label: t("settings.about.releaseChannel.viewChanges"),
+        testID: "settings-release-channel-view-changes",
+      },
+    ],
+    [appVersion, t],
   );
 
   const handleUpdateModeChange = useCallback(
@@ -797,7 +843,13 @@ function DesktopAppUpdateRow() {
             })}
           </Text>
         ) : null}
-        {downloadPercent !== null ? <DesktopUpdateProgressBar percent={downloadPercent} /> : null}
+        {downloadPercent !== null ? (
+          <ProgressBar
+            percent={downloadPercent}
+            style={styles.aboutUpdateProgress}
+            testID="settings-about-update-progress"
+          />
+        ) : null}
       </>
     ),
     [downloadPercent, readyUpdateVersion, statusText, t],
@@ -811,12 +863,15 @@ function DesktopAppUpdateRow() {
     <>
       <SettingsRow
         label={t("settings.about.releaseChannel.label")}
-        hint={t("settings.about.releaseChannel.description")}
+        hint={getReleaseChannelHint(t, releaseChannelStatus)}
+        links={releaseChannelStatus === "stable" ? undefined : nightlyLinks}
+        testID="settings-release-channel"
       >
         <SegmentedControl
           value={settings.releaseChannel}
           onValueChange={handleReleaseChannelChange}
           options={releaseChannelOptions}
+          testID="settings-release-channel-control"
         />
       </SettingsRow>
       <View style={settingsStyles.rowBorder}>
@@ -875,7 +930,10 @@ function DesktopAppUpdateRow() {
 /**
  * Local daemon first, then remaining hosts in their existing order.
  */
-function useSortedHosts(hosts: HostProfile[], localServerId: string | null): HostProfile[] {
+function useSortedHosts(
+  hosts: HostProfile[],
+  localServerId: string | null,
+): readonly HostProfile[] {
   return useMemo(() => orderHostsLocalFirst(hosts, localServerId), [hosts, localServerId]);
 }
 
@@ -985,7 +1043,7 @@ function SidebarHostSectionButton({
 
 interface HostPickerProps {
   activeServerId: string | null;
-  sortedHosts: HostProfile[];
+  sortedHosts: readonly HostProfile[];
   onSelectHost: (serverId: string) => void;
   onAddHost: () => void;
   enableBuiltInDaemonOption: EnableBuiltInDaemonOption;
@@ -1155,6 +1213,10 @@ function SettingsSidebar({
   const enableBuiltInDaemonOption = useEnableBuiltInDaemonOption();
   const isDesktopApp = isElectronRuntime();
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
+  const supportsMcpServer = useHostFeature(activeHostServerId, "mcpServer");
+  const hostItems = HOST_SECTION_ITEMS.filter(
+    (item) => item.id !== "mcp-server" || supportsMcpServer,
+  );
   const items = SIDEBAR_SECTION_ITEMS.filter((item) =>
     isSectionAvailable(item, isDesktopApp, hardwareKeyboardPresent),
   );
@@ -1169,7 +1231,7 @@ function SettingsSidebar({
     () => [sidebarStyles.label, isCompact ? sidebarStyles.labelCompact : sidebarStyles.labelWide],
     [isCompact],
   );
-  const sidebarScroll = useSettingsSidebarScroll(isDesktop);
+  const sidebarScroll = useSettingsScrollPosition("sidebar", isDesktop);
   const outerContainerStyle = useMemo(
     () => [isDesktop ? sidebarStyles.desktopContainer : sidebarStyles.mobileContainer],
     [isDesktop],
@@ -1188,7 +1250,6 @@ function SettingsSidebar({
   if (view.kind === "host") selectedHostSection = view.section;
   if (view.kind === "project") selectedHostSection = "projects";
   if (view.kind === "provider") selectedHostSection = "providers";
-  if (view.kind === "plugin" || view.kind === "pluginListing") selectedHostSection = "plugins";
 
   const sidebarBody = (
     <>
@@ -1214,7 +1275,7 @@ function SettingsSidebar({
             enableBuiltInDaemonOption={enableBuiltInDaemonOption}
             layout={layout}
           />
-          {HOST_SECTION_ITEMS.map((item) => (
+          {hostItems.map((item) => (
             <SidebarHostSectionButton
               key={item.id}
               itemId={item.id}
@@ -1377,26 +1438,52 @@ function SettingsDetailPane({
   isCompactLayout,
   detailTitle,
   detailActions,
-  detailWidth,
   onBack,
   onRegisterBeforeLeave,
   content,
+  listAndItem,
 }: {
   view: SettingsView;
   isCompactLayout: boolean;
   detailTitle: string | undefined;
   detailActions: React.ReactNode;
-  detailWidth: React.ComponentProps<typeof PageLayout>["width"];
   onBack: () => void;
   onRegisterBeforeLeave: (guard: SettingsBeforeLeaveGuard | null) => void;
   content: React.ReactNode;
+  /** A section with item pages lays itself out; `content` covers every other page. */
+  listAndItem: Pick<SettingsListAndItemProps, "listKey" | "list" | "listActions" | "item"> | null;
 }) {
   const isStandaloneAgentProfilesView = view.kind === "host" && view.section === "agent-profiles";
   const pageTitle =
-    !isCompactLayout &&
-    (view.kind === "project" || view.kind === "provider" || view.kind === "clientHost")
+    !isCompactLayout && (view.kind === "project" || view.kind === "clientHost")
       ? undefined
       : detailTitle;
+
+  let page: React.ReactNode;
+  if (isStandaloneAgentProfilesView) {
+    page = (
+      <HostAgentProfilesPage
+        serverId={view.serverId}
+        onBack={isCompactLayout ? onBack : undefined}
+        onRegisterBeforeLeave={onRegisterBeforeLeave}
+      />
+    );
+  } else if (listAndItem) {
+    page = <SettingsListAndItem {...listAndItem} title={detailTitle ?? ""} onBack={onBack} />;
+  } else {
+    page = (
+      <PageLayout
+        // A project page draws its own title on desktop, naming the list it came from.
+        title={pageTitle}
+        onBack={isCompactLayout ? onBack : undefined}
+        actions={detailActions}
+        titleTestID={isCompactLayout ? undefined : "settings-detail-header-title"}
+        testID={isCompactLayout ? undefined : "settings-detail-scroll-body"}
+      >
+        {content}
+      </PageLayout>
+    );
+  }
 
   return (
     <WindowChromeRegion corners={isCompactLayout ? "both" : "top-right"}>
@@ -1404,25 +1491,7 @@ function SettingsDetailPane({
         style={isCompactLayout ? desktopStyles.compactContentPane : desktopStyles.contentPane}
         testID={isCompactLayout ? undefined : "settings-detail-pane"}
       >
-        {isStandaloneAgentProfilesView ? (
-          <HostAgentProfilesPage
-            serverId={view.serverId}
-            onBack={isCompactLayout ? onBack : undefined}
-            onRegisterBeforeLeave={onRegisterBeforeLeave}
-          />
-        ) : (
-          <PageLayout
-            // A project or provider page draws its own title on desktop, naming the list it came from.
-            title={pageTitle}
-            onBack={isCompactLayout ? onBack : undefined}
-            actions={detailActions}
-            width={detailWidth}
-            titleTestID={isCompactLayout ? undefined : "settings-detail-header-title"}
-            testID={isCompactLayout ? undefined : "settings-detail-scroll-body"}
-          >
-            {content}
-          </PageLayout>
-        )}
+        {page}
       </View>
     </WindowChromeRegion>
   );
@@ -1434,9 +1503,10 @@ function SettingsDetailPane({
 
 export interface SettingsScreenProps {
   view: SettingsView;
+  onContentLayout: () => void;
 }
 
-export default function SettingsScreen({ view }: SettingsScreenProps) {
+export default function SettingsScreen({ view, onContentLayout }: SettingsScreenProps) {
   // pisuhand: inside a Settings pane, Settings routes open in the pane.
   const router = useSettingsRouter();
   const paneNavigator = useSettingsPaneNavigator();
@@ -1449,8 +1519,9 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   const hardwareKeyboardPresent = useHardwareKeyboardPresent();
   const appVersion = resolveAppVersion();
   const appVersionText = formatVersionWithPrefix(appVersion);
+  const nightlyBuildDetails = formatNightlyBuildDetails();
   const isCompactLayout = useIsCompactFormFactor();
-  const onContentLayout = useSettingsContentPresented(view.kind === "root");
+  const isSplit = useIsSettingsSplit();
   const insets = useSafeAreaInsets();
   const insetBottomStyle = useMemo(() => ({ paddingBottom: insets.bottom }), [insets.bottom]);
   const hosts = useHosts();
@@ -1461,13 +1532,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   // The host the four sections scope to: the host on the active view, otherwise
   // the picker choice, otherwise the connected local daemon, otherwise the first host.
   const activeHostServerId = useMemo(() => {
-    if (
-      view.kind === "host" ||
-      view.kind === "project" ||
-      view.kind === "plugin" ||
-      view.kind === "pluginListing" ||
-      view.kind === "provider"
-    )
+    if (view.kind === "host" || view.kind === "project" || view.kind === "provider")
       return view.serverId;
     return resolveActiveHostServerId({
       selectedServerId: selectedSettingsHostServerId,
@@ -1578,10 +1643,41 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
     [guardNavigation, navigateRoute, view],
   );
 
+  const handleBackFromDetail = useCallback(() => {
+    guardNavigation(() => {
+      if (view.kind === "clientHost" && !isCompactLayout) {
+        router.replace(buildSettingsSectionRoute("hosts"));
+        return;
+      }
+      if (paneNavigator) {
+        const parent = view.kind === "root" ? null : resolveSettingsParentRoute(view);
+        paneNavigator.open((parent ? parseSettingsHref(parent) : null) ?? { kind: "root" });
+        return;
+      }
+      returnFromSettings(view);
+    });
+  }, [guardNavigation, isCompactLayout, paneNavigator, router, view]);
+
+  // A provider removed from its row may be the one whose page is open beside the list. Stable,
+  // and read when the removal is answered: the user may have opened another page by then.
+  const handleProviderRemoved = useStableEvent((serverId: string, providerId: string) => {
+    if (view.kind !== "provider") return;
+    if (view.serverId === serverId && view.providerId === providerId) handleBackFromDetail();
+  });
+
   const handleSelectHostSection = useCallback(
     (section: HostSectionSlug) => {
       if (!activeHostServerId) {
         guardNavigation(handleAddHost);
+        return;
+      }
+      // The section of the open provider closes it back to the list it came from.
+      if (
+        section === "providers" &&
+        view.kind === "provider" &&
+        view.serverId === activeHostServerId
+      ) {
+        handleBackFromDetail();
         return;
       }
       if (
@@ -1591,10 +1687,14 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
       ) {
         return;
       }
+      if (section === "plugins") {
+        guardNavigation(() => navigateRoute(buildPluginsRoute()));
+        return;
+      }
       const target = buildSettingsHostSectionRoute(activeHostServerId, section);
       guardNavigation(() => navigateRoute(target));
     },
-    [activeHostServerId, guardNavigation, handleAddHost, navigateRoute, view],
+    [activeHostServerId, guardNavigation, handleAddHost, handleBackFromDetail, navigateRoute, view],
   );
 
   const handleSelectClientHost = useCallback(
@@ -1606,28 +1706,28 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   );
 
   const handleHostRemoved = useCallback(() => {
-    const target = buildSettingsSectionRoute("hosts");
-    if (isCompactLayout) {
-      router.dismissTo(target);
-    } else {
-      router.replace(target);
+    if (paneNavigator) {
+      router.replace(buildSettingsSectionRoute("hosts"));
+      return;
     }
-  }, [isCompactLayout, router]);
+    leaveRemovedHostSettings({ isCompact: isCompactLayout });
+  }, [isCompactLayout, paneNavigator, router]);
 
-  const handleBackFromDetail = useCallback(() => {
-    guardNavigation(() => {
-      if (view.kind === "clientHost" && !isCompactLayout) {
-        router.replace(buildSettingsSectionRoute("hosts"));
-        return;
-      }
-      if (paneNavigator) {
-        const parent = view.kind === "root" ? null : resolveSettingsParentRoute(view);
-        paneNavigator.open((parent && parseSettingsHref(parent)) ?? { kind: "root" });
-        return;
-      }
-      returnFromSettings(view);
-    });
-  }, [guardNavigation, isCompactLayout, paneNavigator, router, view]);
+  const addProvider = useAddProvider();
+  const handleOpenProvider = useCallback(
+    (providerId: string) => {
+      if (view.kind !== "provider" && view.kind !== "host") return;
+      const replacesOpenProvider = view.kind === "provider" && isSplit;
+      guardNavigation(() => {
+        if (paneNavigator) {
+          router.push(buildProviderSettingsRoute(view.serverId, providerId));
+          return;
+        }
+        openProviderSettings(view.serverId, providerId, { replacesOpenProvider });
+      });
+    },
+    [guardNavigation, isSplit, paneNavigator, router, view],
+  );
 
   const handleBackToWorkspace = useCallback(() => {
     const canOpenSidebar = isCompactLayout && sortedHosts.length > 0;
@@ -1636,20 +1736,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
     guardNavigation(() => returnFromSettings({ kind: "root" }, { canOpenSidebar }));
   }, [guardNavigation, isCompactLayout, paneNavigator, sortedHosts.length]);
 
-  // A plugin's page draws its own header; the compact back header names the plugin.
-  const pluginPage = useMemo((): { serverId: string; subject: PluginPageSubject } | null => {
-    if (view.kind === "plugin")
-      return {
-        serverId: view.serverId,
-        subject: { kind: "installed", pluginId: view.pluginId, screenId: view.screenId },
-      };
-    if (view.kind === "pluginListing")
-      return { serverId: view.serverId, subject: { kind: "listing", listingId: view.listingId } };
-    return null;
-  }, [view]);
   const detailTitle = ((): string | undefined => {
-    // The plugin page heads itself with the plugin's name and icon.
-    if (pluginPage) return undefined;
     if (view.kind === "host") {
       const item = HOST_SECTION_ITEMS.find((s) => s.id === view.section);
       return item ? t(item.labelKey) : undefined;
@@ -1668,16 +1755,11 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
     return undefined;
   })();
 
-  const pluginGalleryServerId =
-    view.kind === "host" && view.section === "plugins" ? view.serverId : null;
   const devicesServerId = view.kind === "host" && view.section === "devices" ? view.serverId : null;
   const detailActions = useMemo(() => {
-    if (pluginGalleryServerId) return <PluginGalleryMenu serverId={pluginGalleryServerId} />;
     if (devicesServerId) return <PairDeviceHeaderAction serverId={devicesServerId} />;
     return undefined;
-  }, [devicesServerId, pluginGalleryServerId]);
-  // The gallery and a plugin's page share one width, so opening a plugin keeps the page edges put.
-  const detailWidth = pluginGalleryServerId || pluginPage ? "wide" : "default";
+  }, [devicesServerId]);
 
   const aboutDiagnostics = useMemo(
     () => ({
@@ -1690,14 +1772,6 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
   );
 
   const content: ReactNode = (() => {
-    if (pluginPage)
-      return (
-        <PluginPage
-          serverId={pluginPage.serverId}
-          subject={pluginPage.subject}
-          onBack={handleBackFromDetail}
-        />
-      );
     if (view.kind === "clientHost") {
       return (
         <ClientHostDetailPage
@@ -1717,15 +1791,6 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
           serverId={view.serverId}
           projectId={view.projectId}
           onBackToProjects={handleBackFromDetail}
-        />
-      );
-    }
-    if (view.kind === "provider") {
-      return (
-        <ProviderDetailPage
-          serverId={view.serverId}
-          provider={view.providerId}
-          onBack={handleBackFromDetail}
         />
       );
     }
@@ -1771,6 +1836,7 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
           return (
             <AboutSection
               appVersionText={appVersionText}
+              nightlyBuildDetails={nightlyBuildDetails}
               isDesktopApp={isDesktopApp}
               diagnostics={aboutDiagnostics}
             />
@@ -1780,6 +1846,42 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
       }
     }
     return null;
+  })();
+
+  const listAndItem = ((): Pick<
+    SettingsListAndItemProps,
+    "listKey" | "list" | "listActions" | "item"
+  > | null => {
+    const isProviderList = view.kind === "host" && view.section === "providers";
+    if (!isProviderList && view.kind !== "provider") return null;
+    const openProviderId = view.kind === "provider" ? view.providerId : null;
+    return {
+      listKey: `providers:${view.serverId}`,
+      listActions: <AddProviderHeaderAction serverId={view.serverId} addProvider={addProvider} />,
+      list: (
+        <HostProvidersPage
+          serverId={view.serverId}
+          addProvider={addProvider}
+          selectedProviderId={openProviderId}
+          onOpenProvider={handleOpenProvider}
+          onProviderRemoved={handleProviderRemoved}
+        />
+      ),
+      item:
+        openProviderId === null
+          ? null
+          : {
+              key: openProviderId,
+              page: (
+                <ProviderDetailPage
+                  serverId={view.serverId}
+                  provider={openProviderId}
+                  onBack={handleBackFromDetail}
+                  onOpenProvider={handleOpenProvider}
+                />
+              ),
+            },
+    };
   })();
 
   if (settingsLoading) {
@@ -1839,10 +1941,10 @@ export default function SettingsScreen({ view }: SettingsScreenProps) {
           isCompactLayout={isCompactLayout}
           detailTitle={detailTitle}
           detailActions={detailActions}
-          detailWidth={detailWidth}
           onBack={handleBackFromDetail}
           onRegisterBeforeLeave={registerBeforeLeave}
           content={content}
+          listAndItem={listAndItem}
         />
       </View>
     </View>
@@ -1888,18 +1990,9 @@ const styles = StyleSheet.create((theme) => ({
     alignItems: "center",
     gap: theme.spacing[2],
   },
-  aboutUpdateProgressTrack: {
+  aboutUpdateProgress: {
     marginTop: theme.spacing[2],
-    height: 4,
     maxWidth: 260,
-    borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.surface3,
-    overflow: "hidden",
-  },
-  aboutUpdateProgressFill: {
-    height: "100%",
-    borderRadius: theme.borderRadius.full,
-    backgroundColor: theme.colors.accent,
   },
   placeholder: {
     flex: 1,

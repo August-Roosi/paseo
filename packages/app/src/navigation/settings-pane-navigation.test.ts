@@ -49,23 +49,10 @@ describe("parseSettingsHref", () => {
     });
   });
 
-  it("maps plugin pages and directory listings", () => {
-    expect(parseSettingsHref("/settings/hosts/srv/plugins/p1")).toEqual({
-      kind: "plugin",
-      serverId: "srv",
-      pluginId: "p1",
-    });
-    expect(parseSettingsHref("/settings/hosts/srv/plugins/p1/screen")).toEqual({
-      kind: "plugin",
-      serverId: "srv",
-      pluginId: "p1",
-      screenId: "screen",
-    });
-    expect(parseSettingsHref("/settings/hosts/srv/plugin-directory/owner/slug")).toEqual({
-      kind: "pluginListing",
-      serverId: "srv",
-      listingId: "owner/slug",
-    });
+  it("leaves plugin routes to the app router: Plugins has its own screen", () => {
+    expect(parseSettingsHref("/settings/hosts/srv/plugins")).toBeNull();
+    expect(parseSettingsHref("/settings/hosts/srv/plugins/p1")).toBeNull();
+    expect(parseSettingsHref("/settings/hosts/srv/plugin-directory/owner/slug")).toBeNull();
   });
 
   it("leaves routes outside Settings to the app router", () => {

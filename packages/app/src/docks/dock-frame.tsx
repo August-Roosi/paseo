@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { Text, View } from "react-native";
-import { Gesture } from "react-native-gesture-handler";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import Undo2 from "lucide-react-native/icons/undo-2";
@@ -8,7 +7,8 @@ import X from "lucide-react-native/icons/x";
 import Link2 from "lucide-react-native/icons/link-2";
 import Link2Off from "lucide-react-native/icons/link-2-off";
 import { PressHighlight } from "@/components/ui/press-highlight";
-import { SidebarResizeHandle } from "@/components/sidebar-resize-handle";
+import { useEdgeResize } from "@/components/resize-handle";
+import { ResizableDockFrame } from "@/shell-layout/resizable-dock-frame";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import {
   canFollowWorkspace,
@@ -33,12 +33,20 @@ import {
   type WorkspaceTabPresentation,
 } from "@/screens/workspace/workspace-tab-presentation";
 import {
-  buildWorkspacePaneContentModel,
-  WorkspacePaneContent,
-} from "@/screens/workspace/workspace-pane-content";
+  createPaneFocusContextValue,
+  PaneFocusProvider,
+  PaneProvider,
+  type PaneCommands,
+  type PaneContextValue,
+} from "@/panels/pane-context";
+import { RenderErrorBoundary } from "@/components/render-error-boundary";
+import {
+  parseWorkspaceRef,
+  workspaceRef,
+  type WorkspaceRef as PaneWorkspaceRef,
+} from "@/workspace/ref";
 import type { WorkspaceTabDescriptor } from "@/screens/workspace/workspace-tabs-types";
 import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
-import type { WorkspaceFileOpenRequest } from "@/workspace/file-open";
 
 /**
  * pisuhand: global left and right docks around the workspace content. A dock that holds no panes
@@ -98,35 +106,33 @@ function DockColumn({ side }: { side: DockSide }) {
     [storedDock],
   );
   const setWidth = useDockStore((state) => state.setWidth);
-  const [dragWidth, setDragWidth] = useState<number | null>(null);
-  const [resizePressed, setResizePressed] = useState(false);
-  const direction = side === "left" ? 1 : -1;
-
-  const resizeGesture = useMemo(
-    () =>
-      Gesture.Pan()
-        .runOnJS(true)
-        .hitSlop({ left: 8, right: 8, top: 0, bottom: 0 })
-        .onBegin(() => setResizePressed(true))
-        .onUpdate((event) => setDragWidth(dock.width + direction * event.translationX))
-        .onEnd((event) => setWidth(side, dock.width + direction * event.translationX))
-        .onFinalize(() => {
-          setDragWidth(null);
-          setResizePressed(false);
-        }),
-    [direction, dock.width, setWidth, side],
-  );
-
-  const width = Math.max(200, dragWidth ?? dock.width);
+  const clampDockWidth = useCallback((requestedWidth: number) => {
+    "worklet";
+    return Math.max(200, requestedWidth);
+  }, []);
+  const onResize = useCallback((width: number) => setWidth(side, width), [setWidth, side]);
+  const resize = useEdgeResize({
+    // The left dock grows by its right edge, the right dock by its left edge.
+    edge: side === "left" ? "right" : "left",
+    width: Math.max(200, dock.width),
+    enabled: true,
+    clampWidth: clampDockWidth,
+    onResize,
+  });
   const columnStyle = useMemo(
-    () => [styles.column, side === "left" ? styles.columnLeft : styles.columnRight, { width }],
-    [side, width],
+    () => [styles.column, side === "left" ? styles.columnLeft : styles.columnRight],
+    [side],
   );
   const activeTab = dock.tabs.find((tab) => tab.tabId === dock.activeTabId) ?? dock.tabs[0];
 
   return (
-    <View style={columnStyle} testID={`dock-${side}`}>
-      <View style={styles.tabStrip}>
+    <ResizableDockFrame
+      docked
+      resize={resize}
+      resizeHandleTestID={`dock-${side}-resize-handle`}
+      style={columnStyle}
+    >
+      <View style={styles.tabStrip} testID={`dock-${side}`}>
         {dock.tabs.map((tab) => (
           <DockTabChip key={tab.tabId} tab={tab} active={tab.tabId === activeTab?.tabId} />
         ))}
@@ -134,13 +140,7 @@ function DockColumn({ side }: { side: DockSide }) {
       <View style={styles.fill}>
         {activeTab ? <DockPane key={activeTab.tabId} tab={activeTab} /> : null}
       </View>
-      <SidebarResizeHandle
-        edge={side === "left" ? "right" : "left"}
-        gesture={resizeGesture}
-        pressed={resizePressed}
-        testID={`dock-${side}-resize-handle`}
-      />
-    </View>
+    </ResizableDockFrame>
   );
 }
 
@@ -148,11 +148,7 @@ function DockTabChip({ tab, active }: { tab: DockTab; active: boolean }) {
   const descriptor = useMemo(() => toDescriptor(tab), [tab]);
   const workspace = useDockWorkspace(tab);
   return (
-    <WorkspaceTabPresentationResolver
-      tab={descriptor}
-      serverId={workspace.serverId}
-      workspaceId={workspace.workspaceId}
-    >
+    <WorkspaceTabPresentationResolver tab={descriptor} workspace={toPaneWorkspace(workspace)}>
       {(presentation) => <DockTabChipBody tab={tab} active={active} presentation={presentation} />}
     </WorkspaceTabPresentationResolver>
   );
@@ -245,46 +241,70 @@ function DockTabChipBody({
 
 function noop() {}
 
+/** A dock pane is outside any workspace screen; app-wide panes may have no workspace at all. */
+function toPaneWorkspace(workspace: WorkspaceRef): PaneWorkspaceRef {
+  return (
+    parseWorkspaceRef(workspace) ?? workspaceRef(workspace.serverId || "none", "pisuhand-dock")
+  );
+}
+
+function logDockPaneError(error: unknown, componentStack: string | null | undefined): void {
+  console.error("[DockPane] Render failed", error, componentStack);
+}
+
+function renderDockPaneError(error: string) {
+  return (
+    <View style={styles.fill}>
+      <Text>{error}</Text>
+    </View>
+  );
+}
+
+const DOCK_PANE_FOCUS = createPaneFocusContextValue({
+  isWorkspaceFocused: true,
+  isPaneFocused: false,
+});
+
 function DockPane({ tab }: { tab: DockTab }) {
-  const descriptor = useMemo(() => toDescriptor(tab), [tab]);
+  ensurePanelsRegistered();
   const workspace = useDockWorkspace(tab);
+  const paneWorkspace = useMemo(() => toPaneWorkspace(workspace), [workspace]);
   const host = panelSupportsHost(tab.target.kind, "explorer") ? "explorer" : "main";
 
-  const openTarget = useCallback((target: WorkspaceTabTarget) => openFromDock(tab, target), [tab]);
-  const closeCurrent = useCallback(() => closeDockTab(tab.tabId), [tab.tabId]);
-  const retarget = useCallback(
-    (target: WorkspaceTabTarget) => useDockStore.getState().retarget(tab.tabId, target),
-    [tab.tabId],
-  );
-  const setState = useCallback(
-    (state: DockTab["state"]) => useDockStore.getState().setTabState(tab.tabId, state),
-    [tab.tabId],
-  );
-  const openFile = useCallback(
-    (request: WorkspaceFileOpenRequest) => openFromDock(tab, { kind: "file", ...request.location }),
-    [tab],
-  );
-
-  const content = useMemo(
-    () =>
-      buildWorkspacePaneContentModel({
-        tab: descriptor,
-        normalizedServerId: workspace.serverId,
-        normalizedWorkspaceId: workspace.workspaceId,
-        host,
-        onOpenTab: openTarget,
-        onOpenPreferredTarget: openTarget,
-        onOpenTargetToSide: openTarget,
-        onCloseCurrentTab: closeCurrent,
-        onRetargetCurrentTab: retarget,
-        onSetCurrentTabState: setState,
-        onOpenWorkspaceFile: openFile,
-        onOpenImportSheet: noop,
-      }),
-    [closeCurrent, descriptor, host, openFile, openTarget, retarget, setState, workspace],
+  const commands = useMemo<PaneCommands>(() => {
+    const open = (target: WorkspaceTabTarget) => openFromDock(tab, target);
+    return {
+      openTab: open,
+      openPreferredTarget: open,
+      openTargetToSide: open,
+      closeCurrentTab: () => closeDockTab(tab.tabId),
+      retargetCurrentTab: (target) => useDockStore.getState().retarget(tab.tabId, target),
+      setCurrentTabState: (state) => useDockStore.getState().setTabState(tab.tabId, state),
+      openFileInWorkspace: (request) => openFromDock(tab, { kind: "file", ...request.location }),
+      openImportSheet: noop,
+    };
+  }, [tab]);
+  const value = useMemo<PaneContextValue>(
+    () => ({ workspace: paneWorkspace, tabId: tab.tabId, paneId: null, host, commands }),
+    [commands, host, paneWorkspace, tab.tabId],
   );
 
-  return <WorkspacePaneContent content={content} isWorkspaceFocused isPaneFocused={false} />;
+  const registration = getPanelRegistration(tab.target.kind);
+  if (!registration) return null;
+  const Component = registration.component;
+  return (
+    <PaneProvider value={value} target={tab.target} state={tab.state}>
+      <PaneFocusProvider value={DOCK_PANE_FOCUS}>
+        <RenderErrorBoundary
+          resetKeys={[tab.tabId, tab.target, tab.state]}
+          onError={logDockPaneError}
+          renderError={renderDockPaneError}
+        >
+          <Component key={`${paneWorkspace.key}:${tab.tabId}`} />
+        </RenderErrorBoundary>
+      </PaneFocusProvider>
+    </PaneProvider>
+  );
 }
 
 const styles = StyleSheet.create((theme) => ({

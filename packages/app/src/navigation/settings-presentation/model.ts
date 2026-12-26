@@ -1,4 +1,5 @@
 import type { ActiveWorkspaceSelection } from "@/stores/last-workspace-selection";
+import { isSettingsPathname } from "@/utils/host-routes";
 import { createStore } from "zustand/vanilla";
 
 interface SettingsRouteEntry {
@@ -24,8 +25,8 @@ export function createSettingsPresentation() {
   }));
   const enteredRoutes = new Map<string, string>();
   let inSettings = false;
-  let sidebarOffset = 0;
-  let sidebarOwner: object | null = null;
+  const scrollOffsets = new Map<string, number>();
+  const scrollOwners = new Map<string, object>();
   let awaitingContentPresentation = false;
 
   function beginSidebarVisit(workspace: ActiveWorkspaceSelection | null) {
@@ -54,32 +55,33 @@ export function createSettingsPresentation() {
     return selectSettingsSidebarWorkspace(store.getState());
   }
 
-  function attachSidebar() {
+  /** Takes over where one scrolling part of Settings, named by `key`, is scrolled to. */
+  function attachScroll(key: string) {
     const owner = {};
-    sidebarOwner = owner;
+    scrollOwners.set(key, owner);
     return {
       get offset() {
-        return sidebarOffset;
+        return scrollOffsets.get(key) ?? 0;
       },
       remember(offset: number) {
-        if (sidebarOwner === owner) sidebarOffset = offset;
+        if (scrollOwners.get(key) === owner) scrollOffsets.set(key, offset);
       },
       detach() {
-        if (sidebarOwner === owner) sidebarOwner = null;
+        if (scrollOwners.get(key) === owner) scrollOwners.delete(key);
       },
     };
   }
 
-  function enterRoute({ key, pathname }: SettingsRouteEntry, workspaceServerId: string | null) {
-    const isSettings = pathname === "/settings" || pathname.startsWith("/settings/");
-    if (!isSettings) {
+  function enterRoute(entry: SettingsRouteEntry | null, workspaceServerId: string | null) {
+    if (!entry || !isSettingsPathname(entry.pathname)) {
       clearSidebarVisit();
-      sidebarOffset = 0;
-      sidebarOwner = null;
+      scrollOffsets.clear();
+      scrollOwners.clear();
       inSettings = false;
       enteredRoutes.clear();
       return;
     }
+    const { key, pathname } = entry;
     // A retained route returning through Back must not replay its old host intent.
     if (enteredRoutes.get(key) === pathname) return;
     const isNewVisit = !inSettings;
@@ -102,7 +104,7 @@ export function createSettingsPresentation() {
     store,
     enterRoute,
     selectHost,
-    attachSidebar,
+    attachScroll,
     beginSidebarVisit,
     clearSidebarVisit,
     getSidebarWorkspace,

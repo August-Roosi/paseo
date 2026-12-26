@@ -339,7 +339,7 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     combo: "Alt+Shift+]",
     when: { mac: true, desktop: false, commandCenter: false },
   },
-  // --- Pane management (mac only) ---
+  // --- Pane management (mac only, except maximize) ---
   {
     id: "workspace-pane-split-right-cmd-backslash",
     actionId: "paseo/workspace.pane.split.right",
@@ -400,6 +400,22 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     combo: "Cmd+Alt+Shift+ArrowDown",
     when: { mac: true, commandCenter: false },
   },
+  // Bound on every platform, unlike its pane siblings: Settings only lists a row for a platform that
+  // has a binding, so a mac-only default would leave nothing to rebind elsewhere.
+  {
+    id: "workspace-pane-maximize-toggle-cmd-shift-enter",
+    actionId: "paseo/workspace.pane.maximize.toggle",
+    combo: "Cmd+Shift+Enter",
+    repeat: false,
+    when: { mac: true, commandCenter: false },
+  },
+  {
+    id: "workspace-pane-maximize-toggle-ctrl-shift-enter-non-mac",
+    actionId: "paseo/workspace.pane.maximize.toggle",
+    combo: "Ctrl+Shift+Enter",
+    repeat: false,
+    when: { mac: false, commandCenter: false, terminal: false },
+  },
   {
     id: "workspace-pane-close-cmd-shift-w",
     actionId: "paseo/workspace.pane.close",
@@ -431,6 +447,19 @@ export const CORE_BINDINGS: readonly KeybindingInput[] = [
     id: "command-center-toggle-ctrl-k-non-mac",
     actionId: "paseo/command-center.toggle",
     combo: "Ctrl+K",
+    when: { mac: false, terminal: false },
+  },
+  // --- Show archived: opens Command Center on Archived, or switches the open one to it ---
+  {
+    id: "command-center-archived-cmd-y-mac",
+    actionId: "paseo/command-center.archived",
+    combo: "Cmd+Y",
+    when: { mac: true },
+  },
+  {
+    id: "command-center-archived-ctrl-y-non-mac",
+    actionId: "paseo/command-center.archived",
+    combo: "Ctrl+Y",
     when: { mac: false, terminal: false },
   },
   // --- Keyboard shortcuts dialog ---

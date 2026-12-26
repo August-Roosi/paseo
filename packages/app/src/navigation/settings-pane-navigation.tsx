@@ -23,7 +23,7 @@ function hrefPathname(href: Href): string | null {
 }
 
 function parseHostRoute(serverId: string, rest: string[]): SettingsView | null {
-  const [first, second, third] = rest;
+  const [first, second] = rest;
   if (first === undefined) return { kind: "host", serverId, section: "daemon" };
   if (first === "projects" && second !== undefined) {
     return { kind: "project", serverId, projectId: second };
@@ -31,15 +31,8 @@ function parseHostRoute(serverId: string, rest: string[]): SettingsView | null {
   if (first === "providers" && second !== undefined) {
     return { kind: "provider", serverId, providerId: second };
   }
-  if (first === "plugins" && second !== undefined) {
-    return third === undefined
-      ? { kind: "plugin", serverId, pluginId: second }
-      : { kind: "plugin", serverId, pluginId: second, screenId: third };
-  }
-  if (first === "plugin-directory" && second !== undefined && third !== undefined) {
-    return { kind: "pluginListing", serverId, listingId: `${second}/${third}` };
-  }
-  if (rest.length === 1 && isHostSectionSlug(first)) {
+  // Plugins has its own screen outside Settings, so its routes go to the app router.
+  if (rest.length === 1 && isHostSectionSlug(first) && first !== "plugins") {
     return { kind: "host", serverId, section: first };
   }
   return null;

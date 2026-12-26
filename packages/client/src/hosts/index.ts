@@ -1,6 +1,6 @@
 import { MAX_HOST_CHANNEL_FRAME_BYTES } from "@getpaseo/protocol/binary-frames/host-route";
 import { safeRandomId } from "../daemon-client-transport-utils.js";
-import { DaemonClient } from "../daemon-client.js";
+import { DaemonClient, SDK_CLIENT_CAPABILITIES } from "../daemon-client.js";
 import type { DaemonTransportFactory } from "../daemon-client-transport-types.js";
 import type { OwnedSubscription } from "../connection/index.js";
 import type { PaseoApi, createPaseoApi } from "../index.js";
@@ -117,6 +117,9 @@ export function createHostChannelTransport(
       get supportsDrain() {
         return origin.supportsDrain;
       },
+      get relayed() {
+        return origin.isRelayed;
+      },
       maxFrameBytes: MAX_HOST_CHANNEL_FRAME_BYTES,
       send(data) {
         if (closed || !routeId)
@@ -154,13 +157,12 @@ export function createHostActions(
   origin: DaemonClient,
   owner: {
     own<T extends { release(): Promise<void> }>(create: () => T): T;
+    assertActive(): void;
     signal: AbortSignal;
     api: typeof createPaseoApi;
   },
 ): PaseoHostActions {
-  const assertActive = () => {
-    if (owner.signal.aborted) throw new Error("Paseo API is disposed");
-  };
+  const { assertActive } = owner;
   return {
     list: () => {
       assertActive();
@@ -208,6 +210,9 @@ export function createHostActions(
       const client = new DaemonClient({
         url: "ws://routed-host/ws",
         clientId: scopeId,
+        closedMessage: origin.getClosedMessage(),
+        // The routed API behaves like the origin SDK's.
+        capabilities: SDK_CLIENT_CAPABILITIES,
         ...(frameCodecs.length > 0 ? { frameCodecs } : {}),
         transportFactory: createHostChannelTransport(origin, serverId, scopeId, routeId),
         // Initial acquisition has a deadline; established scopes restore demand on loss.

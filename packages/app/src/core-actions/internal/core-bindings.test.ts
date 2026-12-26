@@ -198,6 +198,24 @@ describe("keyboard-shortcuts", () => {
       action: "paseo/command-center.files",
     },
     {
+      name: "matches Cmd+Y to show archived on mac",
+      event: { key: "y", code: "KeyY", metaKey: true },
+      context: { isMac: true, commandCenterOpen: false },
+      action: "paseo/command-center.archived",
+    },
+    {
+      name: "matches Cmd+Y to show archived while the command center is open",
+      event: { key: "y", code: "KeyY", metaKey: true },
+      context: { isMac: true, commandCenterOpen: true },
+      action: "paseo/command-center.archived",
+    },
+    {
+      name: "matches Ctrl+Y to show archived on non-mac",
+      event: { key: "y", code: "KeyY", ctrlKey: true },
+      context: { isMac: false, commandCenterOpen: true, focusScope: "other" },
+      action: "paseo/command-center.archived",
+    },
+    {
       name: "matches question-mark shortcut to toggle the shortcuts dialog",
       event: { key: "?", code: "Slash", shiftKey: true },
       context: { focusScope: "other" },
@@ -337,6 +355,18 @@ describe("keyboard-shortcuts", () => {
       },
       context: { isMac: true },
       action: "paseo/workspace.pane.move-tab.down",
+    },
+    {
+      name: "matches Cmd+Shift+Enter to maximize the pane on macOS",
+      event: { key: "Enter", code: "Enter", metaKey: true, shiftKey: true },
+      context: { isMac: true },
+      action: "paseo/workspace.pane.maximize.toggle",
+    },
+    {
+      name: "matches Ctrl+Shift+Enter to maximize the pane on non-mac",
+      event: { key: "Enter", code: "Enter", ctrlKey: true, shiftKey: true },
+      context: { isMac: false, focusScope: "message-input" },
+      action: "paseo/workspace.pane.maximize.toggle",
     },
     {
       name: "matches Cmd+Shift+W to close pane on macOS",
@@ -532,6 +562,11 @@ describe("keyboard-shortcuts", () => {
       context: { isMac: true, commandCenterOpen: true },
     },
     {
+      name: "leaves Ctrl+Y to the terminal on non-mac",
+      event: { key: "y", code: "KeyY", ctrlKey: true },
+      context: { isMac: false, focusScope: "terminal" },
+    },
+    {
       name: "does not close tab with Ctrl+W on mac desktop (Cmd+W only)",
       event: { key: "w", code: "KeyW", ctrlKey: true },
       context: { isMac: true, usesDesktopBindings: true },
@@ -540,6 +575,16 @@ describe("keyboard-shortcuts", () => {
       name: "does not close tab with Ctrl+W on non-mac desktop when terminal is focused",
       event: { key: "w", code: "KeyW", ctrlKey: true },
       context: { isMac: false, usesDesktopBindings: true, focusScope: "terminal" },
+    },
+    {
+      name: "leaves Ctrl+W to the command center search field on non-mac desktop",
+      event: { key: "w", code: "KeyW", ctrlKey: true },
+      context: {
+        isMac: false,
+        usesDesktopBindings: true,
+        focusScope: "command-center",
+        commandCenterOpen: true,
+      },
     },
     {
       name: "does not switch tabs with Alt+Shift+] on mac desktop (Cmd+Shift+] only)",
@@ -600,6 +645,11 @@ describe("keyboard-shortcuts", () => {
       name: "does not interrupt agent when command center is open",
       event: { key: "Escape", code: "Escape" },
       context: { commandCenterOpen: true },
+    },
+    {
+      name: "leaves Ctrl+Shift+Enter to a focused terminal",
+      event: { key: "Enter", code: "Enter", ctrlKey: true, shiftKey: true },
+      context: { isMac: false, focusScope: "terminal" },
     },
     {
       name: "does not bind pane shortcuts on non-mac platforms",
@@ -966,6 +1016,14 @@ describe("shortcut sections", () => {
         ["mod", "shift", "K"],
       ]);
       expect(rowChord({}, "paseo/workspace.new")).toEqual([["mod", "N"]]);
+    });
+
+    it("lists a rebindable pane-maximize row on macOS and elsewhere", () => {
+      const maximize = "paseo/workspace.pane.maximize.toggle";
+      const nonMac = { isMac: false, usesDesktopBindings: false };
+
+      expect(rowChord({}, maximize)).toEqual([["mod", "shift", "Enter"]]);
+      expect(findRow(sectionsFor(nonMac), maximize)?.chord).toEqual([["ctrl", "shift", "Enter"]]);
     });
 
     // An arrow override used to render as the raw `ARROWLEFT` code, because the

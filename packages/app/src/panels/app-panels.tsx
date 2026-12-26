@@ -4,6 +4,8 @@ import CalendarClock from "lucide-react-native/icons/calendar-clock";
 import Server from "lucide-react-native/icons/server";
 import Settings from "lucide-react-native/icons/settings";
 import { z } from "zod";
+import { router } from "expo-router";
+import { buildPluginsRoute } from "@/utils/host-routes";
 import FolderTree from "lucide-react-native/icons/folder-tree";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
@@ -16,7 +18,7 @@ import { ClientHostDetailPage, ClientHostsSection } from "@/screens/settings/cli
 import { usePaneContext } from "@/panels/pane-context";
 import { useKeyboardShortcutsStore } from "@/stores/keyboard-shortcuts-store";
 import { SidebarListTopScrimProvider } from "@/components/sidebar/sidebar-list-scroll";
-import { SidebarModelProvider } from "@/components/sidebar/sidebar-model";
+import { SidebarModelProvider } from "@/components/sidebar/workspaces/model";
 import { HostRouteBootstrapBoundary } from "@/components/host-route-bootstrap-boundary";
 import { useIsCompactFormFactor } from "@/constants/layout";
 import { useImportSession } from "@/hooks/use-import-session";
@@ -73,7 +75,7 @@ function noop(): void {}
 /** The left sidebar as a pane: search and new workspace, the workspace list, the footer. */
 function WorkspacesPanel() {
   const { t } = useTranslation();
-  const { openTab } = usePaneContext();
+  const { openTab } = usePaneContext().commands;
   const openProjectPicker = useOpenAddProject();
   const { open: openImportSession, sheet: importSessionSheet } = useImportSession();
   const setCommandCenterOpen = useKeyboardShortcutsStore((state) => state.setCommandCenterOpen);
@@ -91,11 +93,14 @@ function WorkspacesPanel() {
   const openSchedules = useCallback(() => openTab({ kind: "schedules" }), [openTab]);
   const openSettings = useCallback(() => openTab({ kind: "settings" }), [openTab]);
   const openHosts = useCallback(() => openTab({ kind: "hosts" }), [openTab]);
+  // Plugins is its own screen upstream, not a pane.
+  const openPlugins = useCallback(() => router.push(buildPluginsRoute()), []);
   const labels = useMemo(
     () => ({
       addProject: t("sidebar.actions.addProject"),
       archived: t("sidebar.archived.title"),
       hosts: t("sidebar.actions.hosts"),
+      plugins: t("sidebar.plugins.title"),
       schedules: t(builtinSidebarNavLabelKey("schedules")),
       settings: t("sidebar.actions.settings"),
       searchHosts: t("sidebar.host.searchPlaceholder"),
@@ -137,6 +142,7 @@ function WorkspacesPanel() {
       <SidebarFooter
         handleOpenProject={handleAddProject}
         handleArchived={handleArchived}
+        handlePlugins={openPlugins}
         handleSchedules={openSchedules}
         handleSettings={openSettings}
         labels={labels}
@@ -195,7 +201,7 @@ function SettingsPaneContent({ initialView }: { initialView: SettingsView }) {
     <View style={styles.container} testID="settings-panel">
       <HostRouteBootstrapBoundary>
         <SettingsPaneNavigatorProvider navigator={navigator}>
-          <SettingsScreen view={view} />
+          <SettingsScreen view={view} onContentLayout={noop} />
         </SettingsPaneNavigatorProvider>
       </HostRouteBootstrapBoundary>
     </View>
