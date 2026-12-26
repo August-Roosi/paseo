@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, type ReactNode } from "react";
-import { Text, View } from "react-native";
+import { Text, View, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import Undo2 from "lucide-react-native/icons/undo-2";
@@ -94,6 +94,9 @@ export function DockFrame({ enabled, children }: { enabled: boolean; children: R
   );
 }
 
+const MIN_DOCK_WIDTH = 200;
+const MIN_MAIN_WIDTH = 400;
+
 function DockColumn({ side }: { side: DockSide }) {
   ensurePanelsRegistered();
   const storedDock = useDockStore((state) => state.docks[side]);
@@ -106,15 +109,21 @@ function DockColumn({ side }: { side: DockSide }) {
     [storedDock],
   );
   const setWidth = useDockStore((state) => state.setWidth);
-  const clampDockWidth = useCallback((requestedWidth: number) => {
-    "worklet";
-    return Math.max(200, requestedWidth);
-  }, []);
+  // The workspace keeps at least MIN_MAIN_WIDTH beside the dock.
+  const { width: windowWidth } = useWindowDimensions();
+  const maxDockWidth = Math.max(MIN_DOCK_WIDTH, windowWidth - MIN_MAIN_WIDTH);
+  const clampDockWidth = useCallback(
+    (requestedWidth: number) => {
+      "worklet";
+      return Math.min(maxDockWidth, Math.max(MIN_DOCK_WIDTH, requestedWidth));
+    },
+    [maxDockWidth],
+  );
   const onResize = useCallback((width: number) => setWidth(side, width), [setWidth, side]);
   const resize = useEdgeResize({
     // The left dock grows by its right edge, the right dock by its left edge.
     edge: side === "left" ? "right" : "left",
-    width: Math.max(200, dock.width),
+    width: Math.min(maxDockWidth, Math.max(MIN_DOCK_WIDTH, dock.width)),
     enabled: true,
     clampWidth: clampDockWidth,
     onResize,
@@ -321,6 +330,9 @@ const styles = StyleSheet.create((theme) => ({
   column: {
     position: "relative",
     minHeight: 0,
+    // ResizableDockFrame grows by default (upstream sizes it from outside); a dock keeps its width.
+    flexGrow: 0,
+    flexShrink: 0,
     backgroundColor: theme.colors.surface0,
     borderColor: theme.colors.border,
   },
