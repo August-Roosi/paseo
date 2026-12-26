@@ -206,3 +206,20 @@ The app runs on iOS, Android, web (browser), and web (Electron desktop). Code is
 ## Debugging
 
 Find the complete daemon logs and traces in the $PASEO_HOME/daemon.log
+
+## Fork rules (August-Roosi/paseo, branch `pisuhand`)
+
+This fork adds panes and pinned left/right docks. Unit tests and typecheck have missed every dock
+bug it has shipped (a 1px-wide dock, no resize, a floating dock that closed before its pin could
+be clicked); each showed only in the real app. So:
+
+- Before any release, and after any change to docks, sidebars, panes, resize handles or anything
+  that floats over the titlebar, build the app (`npm run build:desktop -- --publish never --linux
+dir`) and run `node packages/desktop/e2e/pisuhand-docks.packaged.mjs
+packages/desktop/release/linux-unpacked`. The nightly job runs it as a gate.
+- When you add or change such a behaviour, add a step to that script which does what a person
+  does (move the pointer the way a hand would, click, drag) and asserts the result.
+- Anything that floats over the window's top edge must be marked no-drag
+  (`WINDOW_NO_DRAG_DATASET`): Electron hit-tests drag regions before the DOM, so a drag pixel
+  swallows pointer events. xvfb has no window manager, so check the computed
+  `-webkit-app-region` rather than relying on the events.

@@ -14,6 +14,8 @@ export interface ResizableDockFrameProps {
    */
   resize: EdgeResize;
   resizeHandleTestID?: string;
+  /** Extra grab width for the resize handle, outside the frame. */
+  resizeHandleOutset?: number;
   /** A scrollbar runs along the resizing edge. */
   scrollbarOnEdge?: boolean;
   /**
@@ -55,6 +57,7 @@ export function ResizableDockFrame({
   docked,
   resize,
   resizeHandleTestID,
+  resizeHandleOutset,
   scrollbarOnEdge,
   divider,
   style,
@@ -85,6 +88,7 @@ export function ResizableDockFrame({
             pressed={resize.pressed}
             scrollbarOnEdge={scrollbarOnEdge}
             testID={resizeHandleTestID}
+            outset={resizeHandleOutset}
           />
         ) : null}
       </View>

@@ -9,6 +9,7 @@ import Link2Off from "lucide-react-native/icons/link-2-off";
 import Pin from "lucide-react-native/icons/pin";
 import PinOff from "lucide-react-native/icons/pin-off";
 import { PressHighlight } from "@/components/ui/press-highlight";
+import { WINDOW_NO_DRAG_DATASET } from "@/components/desktop/titlebar-drag-region";
 import { useEdgeResize } from "@/components/resize-handle";
 import { ResizableDockFrame } from "@/shell-layout/resizable-dock-frame";
 import { ToolbarButton } from "@/components/ui/pane-content-toolbar";
@@ -103,16 +104,24 @@ export function DockFrame({ enabled, children }: { enabled: boolean; children: R
 }
 
 const HIDE_DELAY_MS = 400;
+/** How far outside the dock the pointer may stray before it starts to hide. */
+const HIDE_MARGIN_PX = 24;
 
 /**
  * An auto-hide dock: a thin strip on the window edge shows it over the workspace when the pointer
- * reaches it, and it hides again once the pointer has been away for HIDE_DELAY_MS. It stays
- * mounted while hidden, so its panes keep their state. Held open while its edge is dragged.
+ * reaches it, and it hides again once the pointer has been more than HIDE_MARGIN_PX outside it for
+ * HIDE_DELAY_MS. It stays mounted while hidden, so its panes keep their state. Held open while its
+ * edge is dragged.
+ *
+ * Hiding follows the pointer's position on the document, not pointerleave: the overlay floats over
+ * the titlebar drag region, and Electron hit-tests drag regions before the DOM, so crossing one
+ * fires a leave although the pointer is still over the dock. The whole dock is also marked
+ * no-drag, so its tab strip and buttons stay clickable there.
  */
 function AutoHideDock({ side }: { side: DockSide }) {
   const [revealed, setRevealed] = useState(false);
+  const overlayRef = useRef<View>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const inside = useRef(false);
   const held = useRef(false);
   const cancel = useCallback(() => {
     if (timer.current === null) return;
@@ -120,27 +129,39 @@ function AutoHideDock({ side }: { side: DockSide }) {
     timer.current = null;
   }, []);
   const hideSoon = useCallback(() => {
-    cancel();
+    if (timer.current !== null) return;
     timer.current = setTimeout(() => {
       timer.current = null;
-      if (!inside.current && !held.current) setRevealed(false);
+      if (!held.current) setRevealed(false);
     }, HIDE_DELAY_MS);
-  }, [cancel]);
-  const enter = useCallback(() => {
-    inside.current = true;
+  }, []);
+  const reveal = useCallback(() => {
     cancel();
     setRevealed(true);
   }, [cancel]);
-  const leave = useCallback(() => {
-    inside.current = false;
-    hideSoon();
-  }, [hideSoon]);
+  useEffect(() => {
+    if (!revealed || typeof document === "undefined") return;
+    const onMove = (event: PointerEvent) => {
+      const node = overlayRef.current as unknown as HTMLElement | null;
+      if (!node || typeof node.getBoundingClientRect !== "function") return;
+      const rect = node.getBoundingClientRect();
+      const near =
+        event.clientX >= rect.left - HIDE_MARGIN_PX &&
+        event.clientX <= rect.right + HIDE_MARGIN_PX &&
+        event.clientY >= rect.top - HIDE_MARGIN_PX &&
+        event.clientY <= rect.bottom + HIDE_MARGIN_PX;
+      if (near) cancel();
+      else hideSoon();
+    };
+    document.addEventListener("pointermove", onMove, { capture: true, passive: true });
+    return () => document.removeEventListener("pointermove", onMove, { capture: true });
+  }, [revealed, cancel, hideSoon]);
   const onResizeHeld = useCallback(
     (isHeld: boolean) => {
       held.current = isHeld;
-      if (!isHeld && !inside.current) hideSoon();
+      if (isHeld) cancel();
     },
-    [hideSoon],
+    [cancel],
   );
   useEffect(() => cancel, [cancel]);
   const edge = side === "left" ? styles.edgeLeft : styles.edgeRight;
@@ -152,14 +173,14 @@ function AutoHideDock({ side }: { side: DockSide }) {
     <>
       <View
         style={[styles.revealStrip, edge]}
-        onPointerEnter={enter}
-        onPointerLeave={leave}
+        onPointerEnter={reveal}
+        dataSet={WINDOW_NO_DRAG_DATASET}
         testID={`dock-${side}-reveal`}
       />
       <View
+        ref={overlayRef}
         style={overlayStyle}
-        onPointerEnter={enter}
-        onPointerLeave={leave}
+        dataSet={WINDOW_NO_DRAG_DATASET}
         testID={`dock-${side}-overlay`}
       >
         <DockColumn side={side} onResizeHeld={onResizeHeld} />
@@ -169,6 +190,8 @@ function AutoHideDock({ side }: { side: DockSide }) {
 }
 
 const MIN_DOCK_WIDTH = 200;
+/** The dock's resize handle reaches this far past its edge, so it is easy to grab. */
+const DOCK_HANDLE_OUTSET = 8;
 const MIN_MAIN_WIDTH = 400;
 
 function DockColumn({
@@ -227,6 +250,7 @@ function DockColumn({
       docked
       resize={resize}
       resizeHandleTestID={`dock-${side}-resize-handle`}
+      resizeHandleOutset={DOCK_HANDLE_OUTSET}
       style={columnStyle}
     >
       <View style={styles.tabStrip} testID={`dock-${side}`}>

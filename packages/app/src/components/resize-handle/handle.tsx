@@ -26,6 +26,8 @@ export interface ResizeHandleProps {
   /** Defaults to `${testID}-highlight`. */
   highlightTestID?: string;
   drag: ResizeDrag;
+  /** Extra grab width past the edge, outside the panel (pointer handles only). */
+  outset?: number;
 }
 
 const HIGHLIGHT_DELAY_MS = 100;
@@ -81,15 +83,19 @@ function PointerHandle({
   testID,
   highlightTestID = testID && `${testID}-highlight`,
   drag,
+  outset = 0,
 }: ResizeHandleProps) {
   const { hovered, onPointerEnter, onPointerLeave } = useDelayedHover();
   const { offset, thickness } = resolvePointerHandleGeometry(placement, { scrollbarOnEdge });
+  // An outset widens only the grab area; the highlight line stays on the edge.
+  const hitOffset = placement.endsWith("-edge") ? offset - outset : offset;
+  const hitThickness = placement.endsWith("-edge") ? thickness + outset : thickness;
   const axis = placement === "row-divider" ? "vertical" : "horizontal";
   const cursor = resolveResizeHandleCursor(axis);
   useDragCursor(pressed, cursor);
   const hitAreaStyle = [
     styles.hitArea,
-    hitAreaPosition(placement, offset, thickness),
+    hitAreaPosition(placement, hitOffset, hitThickness),
     {
       cursor,
       ...(isWeb ? { touchAction: "none" } : null),
