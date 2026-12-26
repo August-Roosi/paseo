@@ -869,6 +869,8 @@ export const zhCN: TranslationResources = {
         unpin: "Move back into the workspace",
         followWorkspaceOn: "Follows the open workspace (click to stay on this one)",
         followWorkspaceOff: "Stays on this workspace (click to follow the open one)",
+        autoHideOn: "Hidden until the pointer reaches the window edge (click to keep it open)",
+        autoHideOff: "Always shown (click to hide it until the pointer reaches the window edge)",
         moveToMain: "移至主面板",
         reloadAgent: "重新加载智能体",
         reloadAgentTooltip: "重新加载智能体以更新技能、MCPs 或登录状态。",

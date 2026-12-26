@@ -31,6 +31,8 @@ export interface DockState {
   tabs: DockTab[];
   activeTabId: string | null;
   width: number;
+  /** Hidden until the pointer reaches its window edge, then shown over the workspace. */
+  autoHide?: boolean;
 }
 
 export const DOCK_DEFAULT_WIDTH = 320;
@@ -70,6 +72,7 @@ interface DockStoreState {
     workspace?: { serverId: string; workspaceId: string },
   ) => void;
   setWidth: (side: DockSide, width: number) => void;
+  setAutoHide: (side: DockSide, autoHide: boolean) => void;
 }
 
 let dockTabCounter = 0;
@@ -160,6 +163,7 @@ const DockStateSchema = z.object({
   tabs: z.array(DockTabSchema),
   activeTabId: z.string().nullable(),
   width: z.number(),
+  autoHide: z.boolean().optional(),
 });
 
 const DockPersistedStateSchema = z.object({
@@ -176,7 +180,12 @@ function sanitizeDock(dock: DockState): DockState {
   const activeTabId = tabs.some((tab) => tab.tabId === dock.activeTabId)
     ? dock.activeTabId
     : (tabs[0]?.tabId ?? null);
-  return { tabs, activeTabId, width: clampDockWidth(dock.width) };
+  return {
+    tabs,
+    activeTabId,
+    width: clampDockWidth(dock.width),
+    ...(dock.autoHide ? { autoHide: true } : {}),
+  };
 }
 
 export const useDockStore = create<DockStoreState>()(
@@ -246,6 +255,10 @@ export const useDockStore = create<DockStoreState>()(
       setWidth: (side, width) =>
         set((state) => ({
           docks: { ...state.docks, [side]: { ...state.docks[side], width: clampDockWidth(width) } },
+        })),
+      setAutoHide: (side, autoHide) =>
+        set((state) => ({
+          docks: { ...state.docks, [side]: { ...state.docks[side], autoHide } },
         })),
     }),
     {

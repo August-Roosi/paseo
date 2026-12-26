@@ -876,6 +876,8 @@ export const fr: TranslationResources = {
         unpin: "Move back into the workspace",
         followWorkspaceOn: "Follows the open workspace (click to stay on this one)",
         followWorkspaceOff: "Stays on this workspace (click to follow the open one)",
+        autoHideOn: "Hidden until the pointer reaches the window edge (click to keep it open)",
+        autoHideOff: "Always shown (click to hide it until the pointer reaches the window edge)",
         moveToMain: "Déplacer vers le panneau principal",
         reloadAgent: "Recharger l’agent",
         reloadAgentTooltip:

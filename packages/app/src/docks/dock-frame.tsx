@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Text, View, useWindowDimensions } from "react-native";
 import { useTranslation } from "react-i18next";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
@@ -6,6 +6,8 @@ import Undo2 from "lucide-react-native/icons/undo-2";
 import X from "lucide-react-native/icons/x";
 import Link2 from "lucide-react-native/icons/link-2";
 import Link2Off from "lucide-react-native/icons/link-2-off";
+import Pin from "lucide-react-native/icons/pin";
+import PinOff from "lucide-react-native/icons/pin-off";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { useEdgeResize } from "@/components/resize-handle";
 import { ResizableDockFrame } from "@/shell-layout/resizable-dock-frame";
@@ -55,6 +57,8 @@ import type { WorkspaceTabTarget } from "@/workspace-tabs/model";
 
 const ThemedUndo = withUnistyles(Undo2, (theme) => ({ color: theme.colors.foregroundMuted }));
 const ThemedX = withUnistyles(X, (theme) => ({ color: theme.colors.foregroundMuted }));
+const ThemedPin = withUnistyles(Pin, (theme) => ({ color: theme.colors.foregroundMuted }));
+const ThemedPinOff = withUnistyles(PinOff, (theme) => ({ color: theme.colors.foregroundMuted }));
 const ThemedLink = withUnistyles(Link2, (theme) => ({ color: theme.colors.foregroundMuted }));
 const ThemedLinkOff = withUnistyles(Link2Off, (theme) => ({ color: theme.colors.foregroundMuted }));
 
@@ -82,22 +86,99 @@ export function DockFrame({ enabled, children }: { enabled: boolean; children: R
   useEffect(() => startSidebarDockSync(), []);
   const hasLeft = useDockStore((state) => state.docks.left.tabs.length > 0);
   const hasRight = useDockStore((state) => state.docks.right.tabs.length > 0);
+  const leftAutoHide = useDockStore((state) => state.docks.left.autoHide === true);
+  const rightAutoHide = useDockStore((state) => state.docks.right.autoHide === true);
   if (!enabled || (!hasLeft && !hasRight)) {
     return <View style={styles.fill}>{children}</View>;
   }
   return (
     <View style={styles.row}>
-      {hasLeft ? <DockColumn side="left" /> : null}
+      {hasLeft && !leftAutoHide ? <DockColumn side="left" /> : null}
       <View style={styles.fill}>{children}</View>
-      {hasRight ? <DockColumn side="right" /> : null}
+      {hasRight && !rightAutoHide ? <DockColumn side="right" /> : null}
+      {hasLeft && leftAutoHide ? <AutoHideDock side="left" /> : null}
+      {hasRight && rightAutoHide ? <AutoHideDock side="right" /> : null}
     </View>
+  );
+}
+
+const HIDE_DELAY_MS = 400;
+
+/**
+ * An auto-hide dock: a thin strip on the window edge shows it over the workspace when the pointer
+ * reaches it, and it hides again once the pointer has been away for HIDE_DELAY_MS. It stays
+ * mounted while hidden, so its panes keep their state. Held open while its edge is dragged.
+ */
+function AutoHideDock({ side }: { side: DockSide }) {
+  const [revealed, setRevealed] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const inside = useRef(false);
+  const held = useRef(false);
+  const cancel = useCallback(() => {
+    if (timer.current === null) return;
+    clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
+  const hideSoon = useCallback(() => {
+    cancel();
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      if (!inside.current && !held.current) setRevealed(false);
+    }, HIDE_DELAY_MS);
+  }, [cancel]);
+  const enter = useCallback(() => {
+    inside.current = true;
+    cancel();
+    setRevealed(true);
+  }, [cancel]);
+  const leave = useCallback(() => {
+    inside.current = false;
+    hideSoon();
+  }, [hideSoon]);
+  const onResizeHeld = useCallback(
+    (isHeld: boolean) => {
+      held.current = isHeld;
+      if (!isHeld && !inside.current) hideSoon();
+    },
+    [hideSoon],
+  );
+  useEffect(() => cancel, [cancel]);
+  const edge = side === "left" ? styles.edgeLeft : styles.edgeRight;
+  const overlayStyle = useMemo(
+    () => [styles.overlay, edge, revealed ? null : styles.hidden],
+    [edge, revealed],
+  );
+  return (
+    <>
+      <View
+        style={[styles.revealStrip, edge]}
+        onPointerEnter={enter}
+        onPointerLeave={leave}
+        testID={`dock-${side}-reveal`}
+      />
+      <View
+        style={overlayStyle}
+        onPointerEnter={enter}
+        onPointerLeave={leave}
+        testID={`dock-${side}-overlay`}
+      >
+        <DockColumn side={side} onResizeHeld={onResizeHeld} />
+      </View>
+    </>
   );
 }
 
 const MIN_DOCK_WIDTH = 200;
 const MIN_MAIN_WIDTH = 400;
 
-function DockColumn({ side }: { side: DockSide }) {
+function DockColumn({
+  side,
+  onResizeHeld,
+}: {
+  side: DockSide;
+  /** An auto-hide dock stays open while its edge is held. */
+  onResizeHeld?: (held: boolean) => void;
+}) {
   ensurePanelsRegistered();
   const storedDock = useDockStore((state) => state.docks[side]);
   // A pane whose kind this build cannot render is skipped instead of taking the app down.
@@ -128,6 +209,13 @@ function DockColumn({ side }: { side: DockSide }) {
     clampWidth: clampDockWidth,
     onResize,
   });
+  useEffect(() => onResizeHeld?.(resize.pressed), [onResizeHeld, resize.pressed]);
+  const { t } = useTranslation();
+  const autoHide = storedDock.autoHide === true;
+  const toggleAutoHide = useCallback(
+    () => useDockStore.getState().setAutoHide(side, !autoHide),
+    [autoHide, side],
+  );
   const columnStyle = useMemo(
     () => [styles.column, side === "left" ? styles.columnLeft : styles.columnRight],
     [side],
@@ -145,6 +233,15 @@ function DockColumn({ side }: { side: DockSide }) {
         {dock.tabs.map((tab) => (
           <DockTabChip key={tab.tabId} tab={tab} active={tab.tabId === activeTab?.tabId} />
         ))}
+        <View style={styles.fill} />
+        <ToolbarButton
+          label={t(autoHide ? "workspace.tabs.menu.autoHideOn" : "workspace.tabs.menu.autoHideOff")}
+          selected={!autoHide}
+          onPress={toggleAutoHide}
+          testID={`dock-${side}-auto-hide`}
+        >
+          {autoHide ? <ThemedPinOff size={14} /> : <ThemedPin size={14} />}
+        </ToolbarButton>
       </View>
       <View style={styles.fill}>
         {activeTab ? <DockPane key={activeTab.tabId} tab={activeTab} /> : null}
@@ -323,9 +420,35 @@ const styles = StyleSheet.create((theme) => ({
     minHeight: 0,
   },
   row: {
+    position: "relative",
     flex: 1,
     flexDirection: "row",
     minHeight: 0,
+  },
+  revealStrip: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: 6,
+    zIndex: 30,
+  },
+  overlay: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    // Row, so the dock's own width applies and it still fills the height.
+    flexDirection: "row",
+    zIndex: 31,
+    boxShadow: "0 0 24px rgba(0, 0, 0, 0.18)",
+  },
+  hidden: {
+    display: "none",
+  },
+  edgeLeft: {
+    left: 0,
+  },
+  edgeRight: {
+    right: 0,
   },
   column: {
     position: "relative",
@@ -333,6 +456,8 @@ const styles = StyleSheet.create((theme) => ({
     // ResizableDockFrame grows by default (upstream sizes it from outside); a dock keeps its width.
     flexGrow: 0,
     flexShrink: 0,
+    // flex: 1 also sets the basis to 0%, which would win over the dock's width.
+    flexBasis: "auto",
     backgroundColor: theme.colors.surface0,
     borderColor: theme.colors.border,
   },

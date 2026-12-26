@@ -69,3 +69,14 @@ describe("pinning at the start", () => {
     expect(docks.left.activeTabId).toBe("b");
   });
 });
+
+describe("auto-hide", () => {
+  it("survives pinning and unpinning panes", () => {
+    let docks = emptyDocks();
+    docks = { ...docks, left: { ...docks.left, autoHide: true } };
+    docks = dockTransitions.pin(docks, pinInput("left"), "a", 1);
+    docks = dockTransitions.unpin(docks, "a");
+    expect(docks.left.autoHide).toBe(true);
+    expect(docks.right.autoHide).toBeUndefined();
+  });
+});
