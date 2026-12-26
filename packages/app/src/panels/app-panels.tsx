@@ -10,6 +10,7 @@ import FolderTree from "lucide-react-native/icons/folder-tree";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { SidebarFooter, SidebarWorkspaceBody } from "@/components/left-sidebar";
+import { SidebarCalloutSlot } from "@/components/sidebar-callout-slot";
 import { useOpenNewWorkspace } from "@/components/sidebar/sidebar-nav-rows";
 import { PaneContentToolbar, ToolbarButton } from "@/components/ui/pane-content-toolbar";
 import { useAddHost } from "@/hosts/add-host";
@@ -139,6 +140,8 @@ function WorkspacesPanel() {
           />
         </SidebarListTopScrimProvider>
       </SidebarModelProvider>
+      {/* Update and other app notices: upstream draws them in the sidebar this pane replaces. */}
+      <SidebarCalloutSlot />
       <SidebarFooter
         handleOpenProject={handleAddProject}
         handleArchived={handleArchived}
