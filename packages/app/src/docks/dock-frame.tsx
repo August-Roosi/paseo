@@ -476,6 +476,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   column: {
     position: "relative",
+    // Above the workspace beside it, so the resize handle's outset past the edge gets the pointer.
+    zIndex: 1,
     minHeight: 0,
     // ResizableDockFrame grows by default (upstream sizes it from outside); a dock keeps its width.
     flexGrow: 0,

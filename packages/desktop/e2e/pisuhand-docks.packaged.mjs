@@ -93,14 +93,14 @@ async function run() {
           shown: style.display !== "none" && r.width > 0,
         };
       }, id);
-    const dockWidth = async () => (await box("dock-left-resize-handle"))?.x;
+    const dockWidth = async () => (await box("dock-left"))?.w;
 
     // 1. The sidebar opens at a usable width.
     if (!(await box("dock-left"))) {
       await page.mouse.click(18, 17);
       await page.waitForTimeout(1500);
     }
-    const handle = await box("dock-left-resize-handle");
+    const handle = await box("dock-left");
     check("sidebar opens wide", handle !== null && handle.x + handle.w > 150, handle);
 
     // 2. Dragging its edge resizes it, also when grabbed just outside the edge.
@@ -108,14 +108,14 @@ async function run() {
       [-3, 520],
       [4, 440],
     ]) {
-      const now = await box("dock-left-resize-handle");
+      const now = await box("dock-left");
       await page.mouse.move(now.x + now.w + offset, 500);
       await page.mouse.down();
       await page.mouse.move(target, 500, { steps: 8 });
       await page.mouse.up();
       await page.waitForTimeout(500);
     }
-    const resized = await box("dock-left-resize-handle");
+    const resized = await box("dock-left");
     check(
       "edge drag resizes (grab inside and 4px outside)",
       Math.abs(resized.x + resized.w - 440) < 12,
