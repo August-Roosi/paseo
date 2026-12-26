@@ -386,7 +386,9 @@ describe("updates across 30 pruned per-Nightly releases followed by a Stable", (
 
     try {
       const { updater, configuredOptions } = await fixture.createUpdater();
-      expect(configuredOptions).toEqual([{ provider: "github", owner: "August-Roosi", repo: "paseo" }]);
+      expect(configuredOptions).toEqual([
+        { provider: "github", owner: "August-Roosi", repo: "paseo" },
+      ]);
       const checkResult = await updater.checkForUpdates();
       expect(checkResult?.isUpdateAvailable).toBe(true);
       expect(checkResult?.updateInfo.version).toBe(version);
