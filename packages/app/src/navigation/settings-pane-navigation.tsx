@@ -31,6 +31,12 @@ function parseHostRoute(serverId: string, rest: string[]): SettingsView | null {
   if (first === "providers" && second !== undefined) {
     return { kind: "provider", serverId, providerId: second };
   }
+  if (first === "agent-profiles" && second !== undefined) {
+    return { kind: "agentProfile", serverId, profileId: second };
+  }
+  if (first === "new-agent-profile" && second === undefined) {
+    return { kind: "agentProfile", serverId, profileId: null };
+  }
   // Plugins has its own screen outside Settings, so its routes go to the app router.
   if (rest.length === 1 && isHostSectionSlug(first) && first !== "plugins") {
     return { kind: "host", serverId, section: first };

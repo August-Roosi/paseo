@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseSettingsHref } from "@/navigation/settings-pane-navigation";
 import {
+  buildAgentProfileSettingsRoute,
   buildClientHostSettingsRoute,
   buildProjectSettingsRoute,
   buildProjectsSettingsRoute,
@@ -46,6 +47,21 @@ describe("parseSettingsHref", () => {
       kind: "provider",
       serverId: "srv",
       providerId: "claude",
+    });
+    expect(parseSettingsHref(buildSettingsHostSectionRoute("srv", "agent-profiles"))).toEqual({
+      kind: "host",
+      serverId: "srv",
+      section: "agent-profiles",
+    });
+    expect(parseSettingsHref(buildAgentProfileSettingsRoute("srv", "p 1"))).toEqual({
+      kind: "agentProfile",
+      serverId: "srv",
+      profileId: "p 1",
+    });
+    expect(parseSettingsHref(buildAgentProfileSettingsRoute("srv", null))).toEqual({
+      kind: "agentProfile",
+      serverId: "srv",
+      profileId: null,
     });
   });
 
